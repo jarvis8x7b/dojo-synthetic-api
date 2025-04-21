@@ -21,7 +21,7 @@ from tenacity import (
 from commons.config import ANSWER_MODELS, GENERATOR_MODELS
 from commons.dataset.personas import get_random_persona
 from commons.linter.linter import lint_code
-from commons.llm import get_llm_api_client
+from commons.llm import call_llm, get_llm_api_client
 from commons.prompt_builders import (
     additional_notes_for_question_prompt,
     build_code_answer_prompt,
@@ -63,19 +63,6 @@ class CodeAnswer(BaseModel):
     )
 
 
-class ErrorAnswer(BaseModel):
-    error: str = Field(description="The problem in the code solution")
-    solution: str = Field(
-        description="The solution to the problem in the code solution"
-    )
-    changes: str | None = Field(
-        description="Any changes that can be made to the code solution to fit the requirements"
-    )
-    reasoning: str | None = Field(
-        description="The reasoning behind the solution to the problem in the code solution"
-    )
-
-
 class QuestionAugmentation(Enum):
     ORIGINAL = 0
     REMOVE_REQUIREMENTS = 1
@@ -95,17 +82,17 @@ class AugmentStrategy(Enum):
     CHANGE_ANSWERS = 1
 
 
-async def _timeout_wrapper(function):
-    """
-    helper function to timeout a function after 10 minutes.
-    """
-    try:
-        return await asyncio.wait_for(function, timeout=600)
-    except asyncio.TimeoutError:
-        logger.error(f"Function {function.__name__} timed out after 10 minutes")
-        raise
-    except Exception as e:
-        raise e
+# async def _timeout_wrapper(function):
+#     """
+#     helper function to timeout a function after 10 minutes.
+#     """
+#     try:
+#         return await asyncio.wait_for(function, timeout=600)
+#     except asyncio.TimeoutError:
+#         logger.error(f"Function {function.__name__} timed out after 10 minutes")
+#         raise
+#     except Exception as e:
+#         raise e
 
 
 @observe(as_type="generation", capture_input=True, capture_output=True)
@@ -119,7 +106,7 @@ async def generate_question(
     used_models = set()
     try:
         kwargs = {
-            "response_model": None,
+            "response_model": CodingQuestion,
             "model": model,
             "messages": [
                 {
@@ -137,9 +124,9 @@ async def generate_question(
             "top_p": random.uniform(0.9, 1.0),
             "seed": random.randint(0, int(1e9)),  # needed for OpenAI
         }
-
-        response_model = await client.chat.completions.create(**kwargs)
-        coding_question = response_model.choices[0].message.content
+        response_model, completion = await call_llm(client, kwargs)
+        # response_model = await client.chat.completions.create(**kwargs)
+        coding_question = response_model.question
         coding_question = additional_notes_for_question_prompt(coding_question)
 
         kwargs_clone = kwargs.copy()
@@ -147,7 +134,7 @@ async def generate_question(
             input=kwargs_clone.pop("messages"),
             model=model,
             output=response_model.model_dump(),
-            usage=_get_llm_usage(response_model),
+            usage=_get_llm_usage(completion),
             metadata={
                 "topic": _topic,
                 "used_models": used_models,
@@ -230,10 +217,12 @@ async def generate_answer(
         kwargs["seed"] = random.randint(0, cast(int, 1e9))  # needed for OpenAI
 
     try:
-        (
-            response_model,
-            completion,
-        ) = await client.chat.completions.create_with_completion(**kwargs)
+        response_model, completion = await call_llm(client, kwargs)
+
+        # (
+        #     response_model,
+        #     completion,
+        # ) = await client.chat.completions.create_with_completion(**kwargs)
 
         kwargs_clone = kwargs.copy()
         kwargs_clone["response_model"] = kwargs["response_model"].model_json_schema()
@@ -296,7 +285,7 @@ async def augment_question(
         return question, qa_id
 
     kwargs = {
-        "response_model": None,
+        "response_model": CodingQuestion,
         "model": model,
         "messages": [
             {
@@ -313,13 +302,14 @@ async def augment_question(
     if model.startswith("openai"):
         kwargs["seed"] = random.randint(0, int(1e9))  # needed for OpenAI
     try:
-        response_model = await client.chat.completions.create(**kwargs)
+        response_model, completion = await call_llm(client, kwargs)
+        # response_model = await client.chat.completions.create(**kwargs)
         kwargs_clone = kwargs.copy()
         langfuse_context.update_current_observation(
             input=kwargs_clone.pop("messages"),
             model=model,
             output=response_model.model_dump(),
-            usage=_get_llm_usage(response_model),
+            usage=_get_llm_usage(completion),
             metadata={
                 "question": question,
                 "augmentation_level": augmentation_level,
@@ -327,7 +317,7 @@ async def augment_question(
             },
         )
         logger.info(f"{qa_id} {augmentation_level} Completed")
-        return response_model.choices[0].message.content, qa_id
+        return response_model.question, qa_id
     except Exception as e:
         logger.error(f"{qa_id}: failed to augment question: {e}")
         raise
@@ -492,9 +482,7 @@ async def _fix_syntax_errors(
 
     logger.info(f"{id}: fixing errors identified by linter")
     try:
-        result, completion = await client.chat.completions.create_with_completion(
-            **kwargs
-        )
+        result, completion = await call_llm(client, kwargs)
         kwargs_clone = kwargs.copy()
         langfuse_context.update_current_observation(
             input=kwargs_clone.pop("messages"),
@@ -543,7 +531,7 @@ async def _augment_answer(
         "model": model,
         "messages": messages,
         "temperature": 0.0,
-        "max_tokens": 8192,
+        "max_tokens": 16384,
         "top_p": random.uniform(0.9, 1.0),
     }
 
@@ -551,9 +539,7 @@ async def _augment_answer(
         kwargs["seed"] = random.randint(0, cast(int, 1e9))  # needed for OpenAI
 
     try:
-        result, completion = await client.chat.completions.create_with_completion(
-            **kwargs
-        )
+        result, completion = await call_llm(client, kwargs)
         kwargs_clone = kwargs.copy()
         langfuse_context.update_current_observation(
             input=kwargs_clone.pop("messages"),
@@ -620,19 +606,20 @@ async def build_prompt_responses_pair():
     answer_models = random.choice(ANSWER_MODELS)
     tasks = []
 
-    # async def _generate_response(
-    #     model: str,
-    #     question: str,
-    #     topic: Topics,
-    #     qa_id: str,
-    #     level: QuestionAugmentation | None = None,
-    # ):
-    #     model, result = await _timeout_wrapper(
-    #         generate_answer(client, model, question, topic=topic, qa_id=qa_id)
-    #     )
-    #     if result is None:
-    #         raise ValueError("generate_answer() returned none")
-    #     return model, result, level, qa_id
+    async def _generate_response(
+        model: str,
+        question: str,
+        topic: Topics,
+        qa_id: str,
+        level: QuestionAugmentation | None = None,
+    ):
+        model, result = await generate_answer(
+            client, model, question, topic=topic, qa_id=qa_id
+        )
+        if result is None:
+            raise ValueError("generate_answer() returned none")
+        return model, result, level, qa_id
+
     # try:
     #     model, result = await asyncio.wait_for(
     #         generate_answer(client, model, question, topic=topic, qa_id=qa_id),
@@ -657,8 +644,8 @@ async def build_prompt_responses_pair():
     selected_topic = random.choices(list(Topics), weights=[0.45, 0.3, 0.25], k=1)[0]
     try:
         # 3. generate a question using the topic
-        question_prompt = await _timeout_wrapper(
-            generate_question(client, question_model, selected_topic, persona)
+        question_prompt = await generate_question(
+            client, question_model, selected_topic, persona
         )
 
         if question_prompt is None:
@@ -669,14 +656,20 @@ async def build_prompt_responses_pair():
         if augment_strategy == AugmentStrategy.CHANGE_ANSWERS:
             qa_id = str(uuid.uuid4())
             # generate base answer
-            model, base_answer = await _timeout_wrapper(
-                generate_answer(
-                    client,
-                    answer_models,
-                    question_prompt,
-                    selected_topic,
-                    qa_id,
-                )
+            model, base_answer, _, qa_id = await _generate_response(
+                model=answer_models,
+                question=question_prompt,
+                topic=selected_topic,
+                qa_id=qa_id,
+                level=None,
+            )
+
+            await generate_answer(
+                client,
+                answer_models,
+                question_prompt,
+                selected_topic,
+                qa_id,
             )
             base_response = [(model, base_answer, AnswerAugmentation.ORIGINAL, qa_id)]
 
@@ -688,14 +681,12 @@ async def build_prompt_responses_pair():
                 if augmentation == AnswerAugmentation.ORIGINAL:
                     continue
                 tasks.append(
-                    _timeout_wrapper(
-                        _augment_answer(
-                            client=client,
-                            model=model,
-                            answer=base_answer,
-                            question=question_prompt,
-                            augmentation=augmentation,
-                        )
+                    _augment_answer(
+                        client=client,
+                        model=model,
+                        answer=base_answer,
+                        question=question_prompt,
+                        augmentation=augmentation,
                     )
                 )
             results = await asyncio.gather(*tasks)
@@ -706,24 +697,20 @@ async def build_prompt_responses_pair():
         elif augment_strategy == AugmentStrategy.CHANGE_QUESTIONS:
             # generate 3 augmented questions from base question
             for level in QuestionAugmentation:
-                augmented_question, qa_id = await _timeout_wrapper(
-                    augment_question(
-                        client, question_model, question_prompt, level, selected_topic
-                    )
+                augmented_question, qa_id = await augment_question(
+                    client, question_model, question_prompt, level, selected_topic
                 )
                 augmented_prompts.append(
                     {"level": level.name, "question": augmented_question}
                 )
                 # generate answers for all questions
                 tasks.append(
-                    _timeout_wrapper(
-                        generate_answer(
-                            client,
-                            answer_models,
-                            question_prompt,
-                            selected_topic,
-                            qa_id,
-                        )
+                    _generate_response(
+                        model=answer_models,
+                        question=question_prompt,
+                        topic=selected_topic,
+                        qa_id=qa_id,
+                        level=level,
                     )
                 )
             results = await asyncio.gather(*tasks)
