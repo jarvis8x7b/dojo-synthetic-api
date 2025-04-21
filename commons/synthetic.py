@@ -45,6 +45,23 @@ def _get_llm_usage(completion):
     return usage
 
 
+def _log_to_langfuse(kwargs: dict, response_model, raw_response):
+    """
+    updates langfuse observation for the given kwargs
+    @dev kwargs.pop() will modify the original kwargs dict. If we need the original kwargs, make a copy.
+    """
+    kwargs["response_model"] = kwargs["response_model"].model_json_schema()
+    langfuse_context.update_current_observation(
+        input=kwargs.pop("messages"),
+        model=kwargs.pop("model"),
+        output=response_model.model_dump(),
+        usage=_get_llm_usage(raw_response),
+        metadata={
+            **kwargs,
+        },
+    )
+
+
 class CodingQuestion(BaseModel):
     question: str = Field(
         description="Coding question to be solved by a software engineer"
@@ -82,19 +99,6 @@ class AugmentStrategy(Enum):
     CHANGE_ANSWERS = 1
 
 
-# async def _timeout_wrapper(function):
-#     """
-#     helper function to timeout a function after 10 minutes.
-#     """
-#     try:
-#         return await asyncio.wait_for(function, timeout=600)
-#     except asyncio.TimeoutError:
-#         logger.error(f"Function {function.__name__} timed out after 10 minutes")
-#         raise
-#     except Exception as e:
-#         raise e
-
-
 @observe(as_type="generation", capture_input=True, capture_output=True)
 async def generate_question(
     client: instructor.AsyncInstructor,
@@ -102,8 +106,6 @@ async def generate_question(
     _topic: Topics,
     persona: str,
 ):
-    global used_models
-    used_models = set()
     try:
         kwargs = {
             "response_model": CodingQuestion,
@@ -125,22 +127,11 @@ async def generate_question(
             "seed": random.randint(0, int(1e9)),  # needed for OpenAI
         }
         response_model, completion = await call_llm(client, kwargs)
-        # response_model = await client.chat.completions.create(**kwargs)
         coding_question = response_model.question
         coding_question = additional_notes_for_question_prompt(coding_question)
 
-        kwargs_clone = kwargs.copy()
-        langfuse_context.update_current_observation(
-            input=kwargs_clone.pop("messages"),
-            model=model,
-            output=response_model.model_dump(),
-            usage=_get_llm_usage(completion),
-            metadata={
-                "topic": _topic,
-                "used_models": used_models,
-                **kwargs_clone,
-            },
-        )
+        kwargs["topic"] = _topic.name
+        _log_to_langfuse(kwargs, response_model, completion)
         logger.info("Base Question Generation Completed")
         return coding_question
     except Exception as e:
@@ -187,8 +178,7 @@ async def generate_answer(
     qa_id: str,
 ) -> Tuple[str, CodeAnswer]:
     """Generates a coding question answer for a given coding question."""
-    global used_models
-    used_models = set()
+
     # this is a hack because CodeAnswer.model_json_schema cannot be imported by prompt_builders without a ciruclar import error.add()
     # need to move where these types are declared during refactor.
     _answer_format = CodeAnswer.model_json_schema()
@@ -218,25 +208,11 @@ async def generate_answer(
 
     try:
         response_model, completion = await call_llm(client, kwargs)
-
-        # (
-        #     response_model,
-        #     completion,
-        # ) = await client.chat.completions.create_with_completion(**kwargs)
-
-        kwargs_clone = kwargs.copy()
-        kwargs_clone["response_model"] = kwargs["response_model"].model_json_schema()
-        langfuse_context.update_current_observation(
-            input=kwargs_clone.pop("messages"),
-            model=model,
-            output=response_model.model_dump(),
-            usage=_get_llm_usage(completion),
-            metadata={
-                "question": question,
-                **kwargs_clone,
-            },
-        )
+        kwargs["question"] = question
+        kwargs["qa_id"] = qa_id
+        _log_to_langfuse(kwargs, response_model, completion)
         logger.info(f"{qa_id} Answer Generation Completed ")
+
         # execute auto-linting and use LLm to fix syntax errors if any. Will modify the response_model in place.
         response_model = await lint_and_fix_code(client, model, response_model, qa_id)
 
@@ -303,19 +279,11 @@ async def augment_question(
         kwargs["seed"] = random.randint(0, int(1e9))  # needed for OpenAI
     try:
         response_model, completion = await call_llm(client, kwargs)
-        # response_model = await client.chat.completions.create(**kwargs)
-        kwargs_clone = kwargs.copy()
-        langfuse_context.update_current_observation(
-            input=kwargs_clone.pop("messages"),
-            model=model,
-            output=response_model.model_dump(),
-            usage=_get_llm_usage(completion),
-            metadata={
-                "question": question,
-                "augmentation_level": augmentation_level,
-                **kwargs_clone,
-            },
-        )
+
+        # logging
+        kwargs["question"] = question
+        kwargs["augmentation_level"] = augmentation_level
+        _log_to_langfuse(kwargs, response_model, completion)
         logger.info(f"{qa_id} {augmentation_level} Completed")
         return response_model.question, qa_id
     except Exception as e:
@@ -483,17 +451,7 @@ async def _fix_syntax_errors(
     logger.info(f"{id}: fixing errors identified by linter")
     try:
         result, completion = await call_llm(client, kwargs)
-        kwargs_clone = kwargs.copy()
-        langfuse_context.update_current_observation(
-            input=kwargs_clone.pop("messages"),
-            model=model,
-            output=result.model_dump(),
-            usage=_get_llm_usage(completion),
-            metadata={
-                **kwargs_clone,
-            },
-        )
-
+        _log_to_langfuse(kwargs, result, completion)
         return result
     except Exception as e:
         # return original answer if failed to fix syntax errors
@@ -540,18 +498,11 @@ async def _augment_answer(
 
     try:
         result, completion = await call_llm(client, kwargs)
-        kwargs_clone = kwargs.copy()
-        langfuse_context.update_current_observation(
-            input=kwargs_clone.pop("messages"),
-            model=model,
-            output=result.model_dump(),
-            usage=_get_llm_usage(completion),
-            metadata={
-                "question": question,
-                "augmentation_level": augmentation,
-                **kwargs_clone,
-            },
-        )
+
+        # logging
+        kwargs["question"] = question
+        kwargs["augmentation_level"] = augmentation
+        _log_to_langfuse(kwargs, result, completion)
 
         # merge generated JS code into HTML file
         result = _merge_js_and_html(result)
@@ -619,22 +570,6 @@ async def build_prompt_responses_pair():
         if result is None:
             raise ValueError("generate_answer() returned none")
         return model, result, level, qa_id
-
-    # try:
-    #     model, result = await asyncio.wait_for(
-    #         generate_answer(client, model, question, topic=topic, qa_id=qa_id),
-    #         timeout=600,
-    #     )
-
-    #     if result is None:
-    #         raise ValueError("generate_answer() returned none")
-
-    #     return model, result, level, qa_id
-    # except asyncio.TimeoutError:
-    #     logger.error(f"Answer generation for {qa_id} timed out after 10 minutes")
-    #     raise
-    # except Exception:
-    #     raise
 
     ##### START OF FUNCTION LOGIC #####
     # 1. get random persona from hugging face
