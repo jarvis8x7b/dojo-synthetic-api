@@ -19,6 +19,7 @@ class HumanFeedbackTask(BaseModel):
     miner_hotkey: str
     miner_response_id: str
     feedback: str
+    model: str
     generated_code: CodeAnswer
 
 
@@ -32,6 +33,8 @@ class HumanFeedbackRequest(BaseModel):
 # expected response to send to dojo
 # @TODO: verify type of base_code
 class HumanFeedbackResponse(BaseModel):
+    hf_id: str
+    success: bool
     base_prompt: str
     base_code: str
     human_feedback_tasks: List[HumanFeedbackTask]

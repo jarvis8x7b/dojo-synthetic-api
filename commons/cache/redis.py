@@ -198,6 +198,7 @@ class RedisCache:
                 error = {
                     "hf_id": hf_id,
                     "message": f"No data to store for hf-task id {hf_id}",
+                    "success": False,
                 }
                 error_data = json.dumps(jsonable_encoder(error)).encode(self._encoding)
                 logger.trace(f"error_as_str: {error_data}")

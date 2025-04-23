@@ -76,12 +76,15 @@ async def generate_human_feedback(
                 miner_hotkey=miner_feedback.hotkey,
                 miner_response_id=miner_feedback.miner_response_id,
                 feedback=miner_feedback.feedback,
+                model=random.choice(ANSWER_MODELS),
                 generated_code=corresponding_code,
             )
             hf_tasks.append(_hf_task)
 
         # compile into response object
         hf_resp = HumanFeedbackResponse(
+            success=True,
+            hf_id=hf_id,
             base_prompt=hf_request.base_prompt,
             base_code=hf_request.base_code,
             human_feedback_tasks=hf_tasks,
