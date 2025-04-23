@@ -125,7 +125,8 @@ GENERATOR_MODELS = [
     # "deepseek/deepseek-r1:free",
     # "qwen/qwen-2.5-72b-instruct",
     # "anthropic/claude-3-5-haiku",
-    "deepseek/deepseek-r1"
+    # "deepseek/deepseek-r1",
+    "deepseek/deepseek-chat-v3-0324",
 ]
 
 ANSWER_MODELS = [
@@ -133,5 +134,6 @@ ANSWER_MODELS = [
     # "anthropic/claude-3-5-haiku",
     # "deepseek/deepseek-r1:free",
     # "anthropic/claude-3.5-sonnet",
-    "deepseek/deepseek-r1",
+    # "deepseek/deepseek-r1",
+    "deepseek/deepseek-chat-v3-0324",
 ]

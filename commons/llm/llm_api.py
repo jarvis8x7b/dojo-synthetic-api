@@ -79,7 +79,7 @@ def get_llm_api_client(
     kwargs = _get_llm_api_kwargs(provider)
     return instructor.from_openai(
         AsyncOpenAI(api_key=kwargs["api_key"], base_url=kwargs["base_url"]),
-        mode=Mode.MD_JSON,
+        mode=Mode.JSON,
     )
 
 
