@@ -198,7 +198,7 @@ async def generate_answer(
         "response_model": CodeAnswer,
         "model": model,
         "messages": messages,
-        "max_retries": AsyncRetrying(stop=stop_after_attempt(2), reraise=True),
+        "max_retries": AsyncRetrying(stop=stop_after_attempt(1), reraise=True),
         "temperature": 0.0,
         "max_tokens": 64000,
         "top_p": random.uniform(0.9, 1.0),
