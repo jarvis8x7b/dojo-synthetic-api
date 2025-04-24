@@ -21,7 +21,7 @@ from tenacity import (
 from commons.config import ANSWER_MODELS, GENERATOR_MODELS
 from commons.dataset.personas import get_random_persona
 from commons.linter.linter import lint_code
-from commons.llm import get_llm_api_client
+from commons.llm import call_llm, get_llm_api_client
 from commons.prompt_builders import (
     additional_notes_for_question_prompt,
     build_code_answer_prompt,
@@ -45,6 +45,23 @@ def _get_llm_usage(completion):
     return usage
 
 
+def _log_to_langfuse(kwargs: dict, response_model, raw_response):
+    """
+    updates langfuse observation for the given kwargs
+    @dev kwargs.pop() will modify the original kwargs dict. If we need the original kwargs, make a copy.
+    """
+    kwargs["response_model"] = kwargs["response_model"].model_json_schema()
+    langfuse_context.update_current_observation(
+        input=kwargs.pop("messages"),
+        model=kwargs.pop("model"),
+        output=response_model.model_dump(),
+        usage=_get_llm_usage(raw_response),
+        metadata={
+            **kwargs,
+        },
+    )
+
+
 class CodingQuestion(BaseModel):
     question: str = Field(
         description="Coding question to be solved by a software engineer"
@@ -60,19 +77,6 @@ class FileObject(BaseModel):
 class CodeAnswer(BaseModel):
     files: List[FileObject] = Field(
         description="Array of FileObject, that are part of the code solution. Must include index.html, and index.js a Javascript solution"
-    )
-
-
-class ErrorAnswer(BaseModel):
-    error: str = Field(description="The problem in the code solution")
-    solution: str = Field(
-        description="The solution to the problem in the code solution"
-    )
-    changes: str | None = Field(
-        description="Any changes that can be made to the code solution to fit the requirements"
-    )
-    reasoning: str | None = Field(
-        description="The reasoning behind the solution to the problem in the code solution"
     )
 
 
@@ -102,11 +106,9 @@ async def generate_question(
     _topic: Topics,
     persona: str,
 ):
-    global used_models
-    used_models = set()
     try:
         kwargs = {
-            "response_model": None,
+            "response_model": CodingQuestion,
             "model": model,
             "messages": [
                 {
@@ -124,23 +126,12 @@ async def generate_question(
             "top_p": random.uniform(0.9, 1.0),
             "seed": random.randint(0, int(1e9)),  # needed for OpenAI
         }
-
-        response_model = await client.chat.completions.create(**kwargs)
-        coding_question = response_model.choices[0].message.content
+        response_model, completion = await call_llm(client, kwargs)
+        coding_question = response_model.question
         coding_question = additional_notes_for_question_prompt(coding_question)
 
-        kwargs_clone = kwargs.copy()
-        langfuse_context.update_current_observation(
-            input=kwargs_clone.pop("messages"),
-            model=model,
-            output=response_model.model_dump(),
-            usage=_get_llm_usage(response_model),
-            metadata={
-                "topic": _topic,
-                "used_models": used_models,
-                **kwargs_clone,
-            },
-        )
+        kwargs["topic"] = _topic.name
+        _log_to_langfuse(kwargs, response_model, completion)
         logger.info("Base Question Generation Completed")
         return coding_question
     except Exception as e:
@@ -185,15 +176,9 @@ async def generate_answer(
     question: str,
     topic: Topics,
     qa_id: str,
-    err: str | None = None,
-    code: str | None = None,
 ) -> Tuple[str, CodeAnswer]:
     """Generates a coding question answer for a given coding question."""
-    if bool(err) != bool(code):
-        raise ValueError("Both error and code must be provided or neither")
 
-    global used_models
-    used_models = set()
     # this is a hack because CodeAnswer.model_json_schema cannot be imported by prompt_builders without a ciruclar import error.add()
     # need to move where these types are declared during refactor.
     _answer_format = CodeAnswer.model_json_schema()
@@ -213,35 +198,21 @@ async def generate_answer(
         "response_model": CodeAnswer,
         "model": model,
         "messages": messages,
-        "max_retries": AsyncRetrying(stop=stop_after_attempt(2), reraise=True),
+        "max_retries": AsyncRetrying(stop=stop_after_attempt(1), reraise=True),
         "temperature": 0.0,
-        "max_tokens": 16384,
+        "max_tokens": 64000,
         "top_p": random.uniform(0.9, 1.0),
     }
     if model.startswith("openai"):
         kwargs["seed"] = random.randint(0, cast(int, 1e9))  # needed for OpenAI
 
     try:
-        (
-            response_model,
-            completion,
-        ) = await client.chat.completions.create_with_completion(**kwargs)
-
-        kwargs_clone = kwargs.copy()
-        kwargs_clone["response_model"] = kwargs["response_model"].model_json_schema()
-        langfuse_context.update_current_observation(
-            input=kwargs_clone.pop("messages"),
-            model=model,
-            output=response_model.model_dump(),
-            usage=_get_llm_usage(completion),
-            metadata={
-                "question": question,
-                "err": err,
-                "code": code,
-                **kwargs_clone,
-            },
-        )
+        response_model, completion = await call_llm(client, kwargs)
+        kwargs["question"] = question
+        kwargs["qa_id"] = qa_id
+        _log_to_langfuse(kwargs, response_model, completion)
         logger.info(f"{qa_id} Answer Generation Completed ")
+
         # execute auto-linting and use LLm to fix syntax errors if any. Will modify the response_model in place.
         response_model = await lint_and_fix_code(client, model, response_model, qa_id)
 
@@ -290,7 +261,7 @@ async def augment_question(
         return question, qa_id
 
     kwargs = {
-        "response_model": None,
+        "response_model": CodingQuestion,
         "model": model,
         "messages": [
             {
@@ -307,21 +278,14 @@ async def augment_question(
     if model.startswith("openai"):
         kwargs["seed"] = random.randint(0, int(1e9))  # needed for OpenAI
     try:
-        response_model = await client.chat.completions.create(**kwargs)
-        kwargs_clone = kwargs.copy()
-        langfuse_context.update_current_observation(
-            input=kwargs_clone.pop("messages"),
-            model=model,
-            output=response_model.model_dump(),
-            usage=_get_llm_usage(response_model),
-            metadata={
-                "question": question,
-                "augmentation_level": augmentation_level,
-                **kwargs_clone,
-            },
-        )
+        response_model, completion = await call_llm(client, kwargs)
+
+        # logging
+        kwargs["question"] = question
+        kwargs["augmentation_level"] = augmentation_level
+        _log_to_langfuse(kwargs, response_model, completion)
         logger.info(f"{qa_id} {augmentation_level} Completed")
-        return response_model.choices[0].message.content, qa_id
+        return response_model.question, qa_id
     except Exception as e:
         logger.error(f"{qa_id}: failed to augment question: {e}")
         raise
@@ -390,30 +354,6 @@ def build_single_index_html(ans: CodeAnswer) -> CodeAnswer:
             file.content = str(soup)
 
     return CodeAnswer(files=new_files)
-
-
-# def _execute_rewoo():
-#     # iteration_state = await debug_initial_code(
-#     #     initial_html_code=html_file.content,
-#     # )
-
-#     # num_errors_total = sum(
-#     #     1 if iteration.error else 0 for iteration in iteration_state.iterations
-#     # )
-#     # is_final_iter_fixed = (
-#     #     True
-#     #     if iteration_state.latest_iteration
-#     #     and not iteration_state.latest_iteration.error
-#     #     else False
-#     # )
-
-#     # logger.info(
-#     #     f"Code feedback loop stats: num iterations: {len(iteration_state.iterations)}, num errors total: {num_errors_total}, is fixed ? {is_final_iter_fixed}"
-#     # )
-
-#     # final html file
-#     # final_html = iteration_state.latest_iteration.code
-#     return
 
 
 def _build_answer_augment_prompt(
@@ -504,26 +444,14 @@ async def _fix_syntax_errors(
         "model": model,
         "messages": messages,
         "temperature": 0.0,
-        "max_tokens": 8192,
+        "max_tokens": 64000,
         "top_p": 0.1,
     }
 
     logger.info(f"{id}: fixing errors identified by linter")
     try:
-        result, completion = await client.chat.completions.create_with_completion(
-            **kwargs
-        )
-        kwargs_clone = kwargs.copy()
-        langfuse_context.update_current_observation(
-            input=kwargs_clone.pop("messages"),
-            model=model,
-            output=result.model_dump(),
-            usage=_get_llm_usage(completion),
-            metadata={
-                **kwargs_clone,
-            },
-        )
-
+        result, completion = await call_llm(client, kwargs)
+        _log_to_langfuse(kwargs, result, completion)
         return result
     except Exception as e:
         # return original answer if failed to fix syntax errors
@@ -561,7 +489,7 @@ async def _augment_answer(
         "model": model,
         "messages": messages,
         "temperature": 0.0,
-        "max_tokens": 8192,
+        "max_tokens": 64000,
         "top_p": random.uniform(0.9, 1.0),
     }
 
@@ -569,21 +497,12 @@ async def _augment_answer(
         kwargs["seed"] = random.randint(0, cast(int, 1e9))  # needed for OpenAI
 
     try:
-        result, completion = await client.chat.completions.create_with_completion(
-            **kwargs
-        )
-        kwargs_clone = kwargs.copy()
-        langfuse_context.update_current_observation(
-            input=kwargs_clone.pop("messages"),
-            model=model,
-            output=result.model_dump(),
-            usage=_get_llm_usage(completion),
-            metadata={
-                "question": question,
-                "augmentation_level": augmentation,
-                **kwargs_clone,
-            },
-        )
+        result, completion = await call_llm(client, kwargs)
+
+        # logging
+        kwargs["question"] = question
+        kwargs["augmentation_level"] = augmentation
+        _log_to_langfuse(kwargs, result, completion)
 
         # merge generated JS code into HTML file
         result = _merge_js_and_html(result)
@@ -605,9 +524,6 @@ def _merge_js_and_html(result):
         pass
     else:
         raise ValueError("No index.html file found in the answer")
-
-    #  rewoo implementation unfinished
-    # _execute_rewoo()
 
     # replace whole CodeAnswer with a single final_html file
     result.files = [file for file in result.files if file.filename == "index.html"]
@@ -648,21 +564,12 @@ async def build_prompt_responses_pair():
         qa_id: str,
         level: QuestionAugmentation | None = None,
     ):
-        try:
-            model, result = await asyncio.wait_for(
-                generate_answer(client, model, question, topic=topic, qa_id=qa_id),
-                timeout=600,
-            )
-
-            if result is None:
-                raise ValueError("generate_answer() returned none")
-
-            return model, result, level, qa_id
-        except asyncio.TimeoutError:
-            logger.error(f"Answer generation for {qa_id} timed out after 10 minutes")
-            raise
-        except Exception:
-            raise
+        model, result = await generate_answer(
+            client, model, question, topic=topic, qa_id=qa_id
+        )
+        if result is None:
+            raise ValueError("generate_answer() returned none")
+        return model, result, level, qa_id
 
     ##### START OF FUNCTION LOGIC #####
     # 1. get random persona from hugging face
@@ -682,12 +589,22 @@ async def build_prompt_responses_pair():
         augmented_prompts = []
         ### Augments Answer ###
         if augment_strategy == AugmentStrategy.CHANGE_ANSWERS:
+            qa_id = str(uuid.uuid4())
             # generate base answer
             model, base_answer, _, qa_id = await _generate_response(
+                model=answer_models,
+                question=question_prompt,
+                topic=selected_topic,
+                qa_id=qa_id,
+                level=None,
+            )
+
+            await generate_answer(
+                client,
                 answer_models,
                 question_prompt,
                 selected_topic,
-                qa_id=str(uuid.uuid4()),
+                qa_id,
             )
             base_response = [(model, base_answer, AnswerAugmentation.ORIGINAL, qa_id)]
 
@@ -724,11 +641,11 @@ async def build_prompt_responses_pair():
                 # generate answers for all questions
                 tasks.append(
                     _generate_response(
-                        answer_models,
-                        augmented_question,
+                        model=answer_models,
+                        question=question_prompt,
                         topic=selected_topic,
-                        level=level,
                         qa_id=qa_id,
+                        level=level,
                     )
                 )
             results = await asyncio.gather(*tasks)
