@@ -642,7 +642,7 @@ async def build_prompt_responses_pair():
                 tasks.append(
                     _generate_response(
                         model=answer_models,
-                        question=question_prompt,
+                        question=augmented_question,
                         topic=selected_topic,
                         qa_id=qa_id,
                         level=level,
