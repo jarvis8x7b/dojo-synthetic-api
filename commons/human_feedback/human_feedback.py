@@ -11,6 +11,7 @@ incoming HumanFeedbackRequests should trigger generation of hf tasks
 
 import asyncio
 import random
+import traceback
 from typing import List
 
 from langfuse.decorators import langfuse_context, observe
@@ -93,7 +94,8 @@ async def generate_human_feedback(
         await redis.store_human_feedback(hf_id=hf_id, data=hf_resp)
     except Exception as e:
         # @dev: what happens if redis fails here
-        logger.error(f"Error generating human feedback: {hf_id} {e}")
+        error_trace = traceback.format_exc()
+        logger.error(f"Error generating human feedback: {hf_id} {e}\n{error_trace}")
         await redis.store_human_feedback(hf_id=hf_id, data=None)
 
 
