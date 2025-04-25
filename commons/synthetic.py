@@ -89,9 +89,9 @@ class QuestionAugmentation(Enum):
 
 class AnswerAugmentation(Enum):
     ORIGINAL = 0
-    REMOVE_ONE = 1
-    REMOVE_TWO = 2
-    ADD_ONE = 3
+    FONT = 1
+    COLOUR = 2
+    EFFECT = 3
 
 
 class AugmentStrategy(Enum):
@@ -363,14 +363,12 @@ def _build_answer_augment_prompt(
     answer_format,
 ) -> str:
     augment = ""
-    if augmentation == AnswerAugmentation.REMOVE_ONE:
-        augment = "remove one feature from <base_question>"
-    if augmentation == AnswerAugmentation.REMOVE_TWO:
-        augment = "remove two features from <base_question>"
-    if augmentation == AnswerAugmentation.ADD_ONE:
-        augment = (
-            "implement a new feature that isnt already contained in <base_question>"
-        )
+    if augmentation == AnswerAugmentation.FONT:
+        augment = "modify the font used in <base_answer>. The new font must be unsuitable for the context of the <question>."
+    if augmentation == AnswerAugmentation.COLOUR:
+        augment = "modify the colour scheme used in <base_answer>. The new colour scheme must be inappropriate for the context of the <question>."
+    if augmentation == AnswerAugmentation.EFFECT:
+        augment = "modify a user action in <base_answer>. The new user action must be unsuitable for the context of the <question>."
 
     prompt = f"""
     <system>
@@ -389,7 +387,8 @@ def _build_answer_augment_prompt(
         </response_format>
 
         <role>
-             You are an expert natural language coding agent. Your objective is to modify <base_answer> to {augment}.
+             You are an expert natural language coding agent, demonstrating how bad UX design choices can worsen the user experience.
+             Your objective is to {augment}.
         </role>
         <instructions>
             Always follow these instructions:
@@ -400,7 +399,7 @@ def _build_answer_augment_prompt(
         </instructions>
     </system>
     <user>
-        You must modify <base_answer> to {augment}.
+        {augment}.
     </user>
     """
     return prompt
@@ -542,8 +541,8 @@ def _merge_js_and_html(result):
 async def build_prompt_responses_pair():
     augment_strategy = random.choices(
         population=[AugmentStrategy.CHANGE_QUESTIONS, AugmentStrategy.CHANGE_ANSWERS],
-        weights=[0.5, 0.5],
-    )[0]
+        weights=[0, 1],
+    )[0]  # @dev to do: remove in prod, change weights to 0.5, 0.5.
     client = get_llm_api_client()
     results: list[
         tuple[
