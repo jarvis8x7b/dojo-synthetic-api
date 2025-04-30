@@ -34,8 +34,6 @@ from commons.llm import get_llm_api_client
 from commons.synthetic import (
     CodeAnswer,
     _get_llm_usage,
-    _merge_js_and_html,
-    lint_and_fix_code,
 )
 
 
@@ -143,11 +141,13 @@ async def _generate_human_feedback(
                 **kwargs_clone,
             },
         )
-        # lint and fix any errors
-        completion = await lint_and_fix_code(
-            client, model, completion, miner_response_id
-        )
-        completion = _merge_js_and_html(completion)
+
+        # @dev: dojo only contains merged index.html so cannot lint off index.js
+        # # lint and fix any errors
+        # completion = await lint_and_fix_code(
+        #     client, model, completion, miner_response_id
+        # )
+        # completion = _merge_js_and_html(completion)
 
         return ImprovedCode(code=completion, miner_response_id=miner_response_id)
     except Exception as e:
