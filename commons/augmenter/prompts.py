@@ -1,3 +1,5 @@
+import random
+
 from commons.augmenter.types import AnswerAugmentation, QuestionAugmentation
 from commons.types import CodeAnswer, Topics
 
@@ -31,7 +33,7 @@ def _build_question_augment_prompt(
         <system>
             You are an LLM specializing in modifying existing coding questions to create similar yet distinct versions. Ultimately the questions that you generate will be implemented by a programming agent. As such, use your vast knowledge of UX and software engineering principles to make intelligent yet distinguishable modifications. Your response must only contain the modified question. Do not greet or converse with the user.
         </system>
-        
+
         <user>
             {augment}
         </user>
@@ -44,14 +46,29 @@ def _build_answer_augment_prompt(
     base_question: str,
     augmentation: AnswerAugmentation,
 ) -> str:
+    """
+    creates the prompt to augment a base CodeAnswer
+    introduces random chance for multiple augments to be applied at once.
+    """
+
     answer_format = CodeAnswer.model_json_schema()
     augment = ""
-    if augmentation == AnswerAugmentation.FONT:
-        augment = "modify the font used in <base_answer>. The new font must be unsuitable for the context of the <question>."
-    if augmentation == AnswerAugmentation.COLOUR:
-        augment = "modify the colour scheme used in <base_answer>. The new colour scheme must be inappropriate for the context of the <question>."
-    if augmentation == AnswerAugmentation.EFFECT:
-        augment = "modify <base_answer> such that a user action from <question> has been changed. The new user action must be unsuitable for the context of the <question>."
+
+    style_augment = "modify the cosmetic style (colour scheme, font, aesthetic) used in <base_answer>. The new style must be distinctly unrelated from any style identified in <question> Your style changes must be purely cosmetic and cannot impact the overall code logic."
+    if augmentation == AnswerAugmentation.STYLE:
+        augment = style_augment
+    if augmentation == AnswerAugmentation.UX:
+        ux_augment = "modify the user interactions in <base_answer>. The new interactions must be distinct from any user actions in <question>."
+        if random.randint(0, 1) == 0:
+            augment = ux_augment
+        else:
+            augment = f"""{ux_augment} You must also {style_augment}"""
+    if augmentation == AnswerAugmentation.ERROR:
+        error_augment = "modify <base_answer> so a user action specified in <question> throws an exception instead of their current action."
+        if random.randint(0, 2) != 0:
+            augment = error_augment
+        else:
+            augment = f"""{error_augment} You must also {style_augment}"""
 
     prompt = f"""
     <system>
@@ -79,6 +96,7 @@ def _build_answer_augment_prompt(
             - Ensure that your code does not use any external files such as images, videos or audio files.
             - Your code must not require the use of the user's microphone or camera.
             - Your code must not use any external libraries, data or APIs.
+            - Your code must not modify the name of any existing headers or titles.
         </instructions>
     </system>
     <user>

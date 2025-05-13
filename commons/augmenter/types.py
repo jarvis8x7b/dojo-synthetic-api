@@ -6,9 +6,9 @@ from commons.types import QuestionAugmentation
 
 class AnswerAugmentation(Enum):
     ORIGINAL = 0
-    FONT = 1
-    COLOUR = 2
-    EFFECT = 3
+    STYLE = 1
+    UX = 2
+    ERROR = 3
 
 
 @dataclass
