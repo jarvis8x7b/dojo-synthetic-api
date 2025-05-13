@@ -64,16 +64,7 @@ class Augmenter:
             self.augment_answer(base_question, base_answer, augmentation)
             for augmentation in AnswerAugmentation
         ]
-        augments = await asyncio.gather(*augmentations)
-        original = GeneratedAnswer(
-            model=self.model,
-            augment=AnswerAugmentation.ORIGINAL.value,  # @dev base_answer must always have best ground truth rank of 0
-            answer=base_answer,
-            id=str(
-                uuid.uuid4()
-            ),  # @dev to-do should this ID be persisted from the original gen_answer?
-        )
-        return [original] + augments
+        return await asyncio.gather(*augmentations)
 
     @observe(as_type="generation", capture_input=True, capture_output=True)
     async def augment_answer(
@@ -81,6 +72,7 @@ class Augmenter:
         base_question: str,
         base_answer: CodeAnswer,
         augmentation: AnswerAugmentation,
+        retry: bool = False,
     ) -> GeneratedAnswer:
         """
         returns a single augmentation
@@ -90,7 +82,7 @@ class Augmenter:
         if augmentation == AnswerAugmentation.ORIGINAL:
             return GeneratedAnswer(
                 model=self.model,
-                augment=0,
+                augment=augmentation.value,
                 answer=base_answer,
                 id=str(uuid.uuid4()),
             )
@@ -128,6 +120,16 @@ class Augmenter:
 
             # apply linting and fix syntax errors
             result = await lint_and_fix_code(self.client, self.model, result, id)
+
+            # check if generated code is same as base answer. If true then retry generation.
+            if result.files == base_answer.files:
+                if not retry:
+                    logger.error(
+                        f" {id} {augmentation} answer generated is same as base_answer. Retrying ..."
+                    )
+                    return await self.augment_answer(
+                        base_question, base_answer, augmentation, retry=True
+                    )
 
             logger.info(f" {id} {augmentation} answer generated")
             return GeneratedAnswer(

@@ -326,7 +326,7 @@ async def build_prompt_responses_pair():
             }
         )
 
-        if ans.augment:
+        if ans.augment is not None:
             logger.debug(f"{ans.model=},{ans.id=}, {ans.augment=}")
             synthetic_ground_truth[ans.id] = ans.augment
 
