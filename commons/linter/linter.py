@@ -7,8 +7,14 @@ linter.py:
 
 import subprocess
 
+from instructor import AsyncInstructor
+from langfuse.decorators import observe
 from loguru import logger
 from pydantic import BaseModel, Field
+
+from commons.llm import call_llm
+from commons.types import CodeAnswer
+from commons.utils.logging import log_to_langfuse
 
 
 class LintResult(BaseModel):
@@ -73,6 +79,89 @@ def lint_code(code: str, id: str) -> LintResult:
             error=str(e),
             input=code,
         )
+
+
+@observe(as_type="generation", capture_input=True, capture_output=True)
+async def _fix_syntax_errors(
+    client: AsyncInstructor,
+    model: str,
+    answer: CodeAnswer,
+    linter_feedback: str,
+    id: str,
+) -> CodeAnswer:
+    """
+    takes in a code answer and attempts to fix any syntax errors.
+    """
+    syntax_error_prompt = f"""
+    <system>
+        Here is some code that you must fix:
+        <base_code>
+            {answer}
+        </base_code>
+        Here is the error found in <base_code>:
+        <error_message>
+            {linter_feedback}
+        </error_message>
+        <role>
+            You are an expert coding agent. You must modify <base_code> to fix the errors found in <error_message>.
+        </role>
+    </system>
+    """
+    messages = [
+        {
+            "role": "system",
+            "content": syntax_error_prompt,
+        },
+    ]
+
+    kwargs = {
+        "response_model": CodeAnswer,
+        "model": model,
+        "messages": messages,
+        "temperature": 0.0,
+        "max_tokens": 64000,
+        "top_p": 0.1,
+    }
+
+    logger.info(f"{id}: fixing errors identified by linter")
+    try:
+        result, completion = await call_llm(client, kwargs)
+        log_to_langfuse(kwargs, result, completion)
+        return result
+    except Exception as e:
+        # return original answer if failed to fix syntax errors
+        logger.error(f"{id}: failed to fix errors: {e}")
+        return answer
+
+
+async def lint_and_fix_code(
+    client: AsyncInstructor, model: str, answer: CodeAnswer, id: str
+):
+    """
+    @dev Executes ESlint on the input index.js file and will query LLM to fix any errors.
+    @dev Will update the input answer object in-place with a fixed index.js file.
+    @param client: LLM Client object
+    @param model: name of the LLM model used as a string
+    @param answer: CodeAnswer object that is modified in-place
+    @param qa_id: unique id for the code answer that is being modified.
+    """
+    # get the index which contains index.js
+    js_index, _ = next(
+        (i, file) for i, file in enumerate(answer.files) if file.filename == "index.js"
+    )
+
+    # lint index.js, if there are errors (return_code is 1), then fix them with _fix_syntax_errors()
+    lint_response = lint_code(answer.files[js_index].content, id)
+    if lint_response.return_code == 1:
+        # logger.info(f"{id} linter err: {lint_response.output}")
+        # logger.info(f"{id} linter input: {lint_response.input}")
+        fixed_answer = await _fix_syntax_errors(
+            client, model, answer, lint_response.output, id
+        )
+        return fixed_answer
+    else:
+        # if linting failed, or if there are no errors, then do nothing which will return the unmodified answer.
+        return answer
 
 
 def main():

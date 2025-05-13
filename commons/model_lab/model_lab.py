@@ -8,9 +8,9 @@ from loguru import logger
 from commons.dataset.personas import get_random_persona, load_persona_dataset
 from commons.llm import get_llm_api_client
 from commons.synthetic import (
-    _merge_js_and_html,
     generate_answer,
     generate_question,
+    merge_js_and_html,
 )
 from commons.types import Topics
 
@@ -36,7 +36,8 @@ question_model = "anthropic/claude-3.5-sonnet"
 question_model = "deepseek/deepseek-r1:free"
 answer_models = [
     # "deepseek/deepseek-r1",
-    "deepseek/deepseek-r1:free",
+    # "deepseek/deepseek-r1:free",
+    "deepseek/deepseek-chat-v3-0324",
     # "deepseek/deepseek-chat-v3-0324:free",
     # "qwen/qwen2.5-32b-instruct",  # 0.79/M
     # "qwen/qwq-32b",  # 0.12/M in 0.18/M out
@@ -75,12 +76,11 @@ async def main():
                 )
                 start_time = time.time()
                 try:
-                    _, ans = await generate_answer(
+                    ans = await generate_answer(
                         client,
                         model,
                         q["question"],
                         q["topic"],
-                        f"{model}_{q['topic']}",
                     )
                 except Exception as e:
                     # keep going if an error occurs
@@ -92,7 +92,7 @@ async def main():
                     f"Generated {q['topic'].name} answer with model: {model} in {time.time() - start_time:.2f} seconds"
                 )
                 # merge generated index.js into index.html
-                ans = _merge_js_and_html(ans)
+                ans = merge_js_and_html(ans.answer)
 
                 answers.append(
                     {

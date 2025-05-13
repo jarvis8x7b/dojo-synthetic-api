@@ -1,0 +1,189 @@
+"""
+Augmenter generates necessary augments concurrently. Used by synthetic.py
+"""
+
+import asyncio
+import random
+import uuid
+
+from instructor import AsyncInstructor
+from loguru import logger
+
+from commons.augmenter.prompts import (
+    _build_answer_augment_prompt,
+    _build_question_augment_prompt,
+)
+from commons.augmenter.types import (
+    AnswerAugmentation,
+    AugmentQuestionResponse,
+)
+from commons.linter.linter import lint_and_fix_code
+from commons.llm import call_llm
+from commons.types import (
+    CodeAnswer,
+    CodeQuestion,
+    GeneratedAnswer,
+    QuestionAugmentation,
+    Topics,
+)
+from commons.utils.logging import log_to_langfuse
+
+
+class Augmenter:
+    def __init__(self, client: AsyncInstructor, model: str):
+        self.client: AsyncInstructor = client
+        self.model = model
+
+    async def run_augment_question(
+        self,
+        base_question: str,
+        topic: Topics,
+    ):
+        """
+        concurrently create all question augmentations
+        input: base_question, topic
+        output: list of 4 x augmented questions
+        """
+
+        augmented_questions = [
+            self.augment_question(base_question, augmentation_level, topic)
+            for augmentation_level in QuestionAugmentation
+        ]
+        return await asyncio.gather(*augmented_questions)
+
+    async def run_augment_answer(
+        self, base_question: str, base_answer: CodeAnswer
+    ) -> list[GeneratedAnswer]:
+        """
+        concurrently create all answer augmentations
+        input: question, answer
+        output: list of augmentations
+        """
+        augmentations = [
+            self.augment_answer(base_question, base_answer, augmentation)
+            for augmentation in AnswerAugmentation
+        ]
+        augments = await asyncio.gather(*augmentations)
+        original = GeneratedAnswer(
+            model=self.model,
+            augment=AnswerAugmentation.ORIGINAL.value,  # @dev base_answer must always have best ground truth rank of 0
+            answer=base_answer,
+            id=str(
+                uuid.uuid4()
+            ),  # @dev to-do should this ID be persisted from the original gen_answer?
+        )
+        return [original] + augments
+
+    async def augment_answer(
+        self,
+        base_question: str,
+        base_answer: CodeAnswer,
+        augmentation: AnswerAugmentation,
+    ) -> GeneratedAnswer:
+        """
+        returns a single augmentation
+        """
+
+        # early return the original answer
+        if augmentation == AnswerAugmentation.ORIGINAL:
+            return GeneratedAnswer(
+                model=self.model,
+                augment=0,
+                answer=base_answer,
+                id=str(uuid.uuid4()),
+            )
+
+        # @dev: id should identify a given output.
+        id = str(uuid.uuid4())
+
+        # build prompt
+        messages = [
+            {
+                "role": "system",
+                "content": _build_answer_augment_prompt(
+                    base_answer, base_question, augmentation
+                ),
+            },
+        ]
+
+        # query LLM
+        kwargs = {
+            "response_model": CodeAnswer,
+            "model": self.model,
+            "messages": messages,
+            "temperature": 0.0,
+            "max_tokens": 64000,
+            "top_p": random.uniform(0.9, 1.0),
+        }
+
+        try:
+            result, completion = await call_llm(self.client, kwargs)
+
+            # log to langfuse
+            kwargs["question"] = base_question
+            kwargs["augmentation_level"] = augmentation
+            log_to_langfuse(kwargs, result, completion)
+
+            # apply linting and fix syntax errors
+            result = await lint_and_fix_code(self.client, self.model, result, id)
+
+            logger.info(f" {id} {augmentation} answer generated")
+            return GeneratedAnswer(
+                model=self.model,
+                augment=augmentation.value,
+                answer=result,
+                id=id,
+            )
+        except Exception as e:
+            logger.error(f"{id} failed to generate augmented answer: {e}")
+            raise e
+
+    # @observe(as_type="generation", capture_input=True, capture_output=True)
+    async def augment_question(
+        self,
+        question: str,
+        augmentation_level: QuestionAugmentation,
+        topic: Topics,
+    ) -> AugmentQuestionResponse:
+        """Augment the question with the given model and augmentation level."""
+
+        # early return the original question.
+        if augmentation_level == QuestionAugmentation.ORIGINAL:
+            return AugmentQuestionResponse(
+                question=question,
+                augmentation_level=augmentation_level,
+            )
+
+        kwargs = {
+            "response_model": CodeQuestion,
+            "model": self.model,
+            "messages": [
+                {
+                    "role": "system",
+                    "content": _build_question_augment_prompt(
+                        question, augmentation_level, topic
+                    ),
+                }
+            ],
+            "temperature": 0.0,
+            "max_tokens": 8192,
+            "top_p": 0.9,
+        }
+
+        if self.model.startswith("openai"):
+            kwargs["seed"] = random.randint(0, int(1e9))  # needed for OpenAI
+        try:
+            response_model, completion = await call_llm(self.client, kwargs)
+
+            # logging
+            kwargs["question"] = question
+            kwargs["augmentation_level"] = augmentation_level
+            log_to_langfuse(kwargs, response_model, completion)
+            logger.info(f"{augmentation_level} Completed")
+            return AugmentQuestionResponse(
+                question=response_model.question,
+                augmentation_level=augmentation_level,
+            )
+        except Exception as e:
+            logger.error(f"{augmentation_level}: failed to augment question: {e}")
+            raise
