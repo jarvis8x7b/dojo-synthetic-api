@@ -7,6 +7,7 @@ import random
 import uuid
 
 from instructor import AsyncInstructor
+from langfuse.decorators import observe
 from loguru import logger
 
 from commons.augmenter.prompts import (
@@ -74,6 +75,7 @@ class Augmenter:
         )
         return [original] + augments
 
+    @observe(as_type="generation", capture_input=True, capture_output=True)
     async def augment_answer(
         self,
         base_question: str,
@@ -138,7 +140,7 @@ class Augmenter:
             logger.error(f"{id} failed to generate augmented answer: {e}")
             raise e
 
-    # @observe(as_type="generation", capture_input=True, capture_output=True)
+    @observe(as_type="generation", capture_input=True, capture_output=True)
     async def augment_question(
         self,
         question: str,
