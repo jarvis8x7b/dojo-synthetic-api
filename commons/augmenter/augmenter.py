@@ -108,6 +108,11 @@ class Augmenter:
             "temperature": 0.0,
             "max_tokens": 64000,
             "top_p": random.uniform(0.9, 1.0),
+            "response_format": {
+                "type": "json_object",
+                "response_schema": CodeAnswer.model_json_schema(),
+                "enforce_validation": True,
+            },
         }
 
         try:
@@ -129,6 +134,14 @@ class Augmenter:
                     )
                     return await self.augment_answer(
                         base_question, base_answer, augmentation, retry=True
+                    )
+                # if unique augment is not generated then throw exception.
+                elif retry:
+                    logger.error(
+                        f"{id} {augmentation} failed to generate unique augment"
+                    )
+                    raise Exception(
+                        f"{id} {augmentation} failed to generate unique augment"
                     )
 
             logger.info(f" {id} {augmentation} answer generated")

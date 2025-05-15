@@ -67,7 +67,7 @@ async def generate_question(
                     ),
                 }
             ],
-            "temperature": random.uniform(0.5, 0.75),
+            "temperature": random.uniform(0.75, 1),
             "max_tokens": 8192,
             "max_retries": AsyncRetrying(stop=stop_after_attempt(1), reraise=True),
             "top_p": random.uniform(0.9, 1.0),
@@ -241,7 +241,7 @@ async def build_prompt_responses_pair():
     client = get_llm_api_client()
     question_model = random.choice(GENERATOR_MODELS)
     answer_models = random.choice(ANSWER_MODELS)
-    augmenter = Augmenter(client, question_model)
+    augmenter = Augmenter(client, answer_models)
     final_answers: list[GeneratedAnswer] = []
 
     ##### START OF FUNCTION LOGIC #####

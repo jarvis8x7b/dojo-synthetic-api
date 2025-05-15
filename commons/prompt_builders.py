@@ -129,7 +129,7 @@ def build_question_with_persona(persona: str, num_requirements: int, topic: Topi
             The visuals of the {subject} must be inspired by the persona.
             """
     else:
-        subject = "interactive visualization"
+        subject = "fun, simplified, interactive visualization"
         user_topic_context = f"""The {subject} must aesthetically demonstrate something related to the persona.
             The visuals of the {subject} must be inspired by the persona.
             """
@@ -149,6 +149,8 @@ def build_question_with_persona(persona: str, num_requirements: int, topic: Topi
                 a. Features (explains in detail what visual and functional features are required, and how features should interact with one another.)
                 b. User Actions (explains what inputs the user can make, and their corresponding action.)
             - Separate your features with new lines so they can be easily read.
+            - Specify all necessary components and how they will interact with one another.
+            - Specify how the LLM should implement each feature.
             - Follow good UX principles; your user actions should be related to the context of the question.
             - Ensure that the question generated can be effectively implemented with just javascript, html and CSS code.
             - Ensure that your question can be implemented by an english speaker.

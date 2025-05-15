@@ -36,14 +36,14 @@ class LlmApiSettings(BaseSettings):
 
 
 class UvicornSettings(BaseSettings):
-    num_workers: int = Field(default=4)  # @dev to do change to 2 in prod
+    num_workers: int = Field(default=6)  # @dev to do change to 2 in prod
     port: int = Field(default=5003)
     host: str = Field(default="0.0.0.0")
     log_level: str = Field(default="debug")
 
 
 class GenerationSettings(BaseSettings):
-    buffer_size: int = Field(default=4)
+    buffer_size: int = Field(default=6)
 
 
 class Settings(BaseSettings):
@@ -101,7 +101,8 @@ GENERATOR_MODELS = [
     # "qwen/qwen-2.5-72b-instruct",
     # "anthropic/claude-3-5-haiku",
     # "deepseek/deepseek-r1",
-    "deepseek/deepseek-chat-v3-0324",
+    # "deepseek/deepseek-chat-v3-0324",
+    "google/gemini-2.5-flash-preview",
 ]
 
 ANSWER_MODELS = [

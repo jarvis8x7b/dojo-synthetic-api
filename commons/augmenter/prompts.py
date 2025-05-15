@@ -54,11 +54,11 @@ def _build_answer_augment_prompt(
     answer_format = CodeAnswer.model_json_schema()
     augment = ""
 
-    style_augment = "modify the cosmetic style (colour scheme, font, aesthetic) used in <base_answer>. The new style must be distinctly unrelated from any style identified in <question> Your style changes must be purely cosmetic and cannot impact the overall code logic."
+    style_augment = "modify the colour scheme and font used in <base_answer>. The colour and font changes must be unrelated from the context identified in <question>."
     if augmentation == AnswerAugmentation.STYLE:
         augment = style_augment
     if augmentation == AnswerAugmentation.UX:
-        ux_augment = "modify the user interactions in <base_answer>. The new interactions must be distinct from any user actions in <question>."
+        ux_augment = "modify the user interactions in <base_answer>. The new interactions must be distinct from any user actions in <question>. Keep the modifications simple yet distinct."
         if random.randint(0, 1) == 0:
             augment = ux_augment
         else:
@@ -72,7 +72,7 @@ def _build_answer_augment_prompt(
 
     prompt = f"""
     <system>
-        Here is the base HTML file with in-line Javascript code you must make adjustments to:
+        Here is the base HTML file with in-line Javascript code you must improve:
         <base_answer>
             {base_answer}
         </base_answer>
@@ -97,6 +97,7 @@ def _build_answer_augment_prompt(
             - Your code must not require the use of the user's microphone or camera.
             - Your code must not use any external libraries, data or APIs.
             - Your code must not modify the name of any existing headers or titles.
+            - Ensure your output is complete and executable. Do not hide existing code for the users convenience.
         </instructions>
     </system>
     <user>
