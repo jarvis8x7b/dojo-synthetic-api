@@ -241,7 +241,11 @@ async def build_prompt_responses_pair():
     client = get_llm_api_client()
     question_model = random.choice(GENERATOR_MODELS)
     answer_models = random.choice(ANSWER_MODELS)
-    augmenter = Augmenter(client, answer_models)
+
+    # @dev make augmenter class change model based on the augment_strategy instead of making 2 augmenters
+    ans_augmenter = Augmenter(client, answer_models)
+    qns_augmenter = Augmenter(client, question_model)
+
     final_answers: list[GeneratedAnswer] = []
 
     ##### START OF FUNCTION LOGIC #####
@@ -271,13 +275,13 @@ async def build_prompt_responses_pair():
                 raise ValueError("generate_answer() returned None for CodeAnswer")
 
             # generate answer augments
-            final_answers = await augmenter.run_augment_answer(
+            final_answers = await ans_augmenter.run_augment_answer(
                 question_prompt, base_answer.answer
             )
         elif augment_strategy == AugmentStrategy.CHANGE_QUESTIONS:
             ### Question Augmentation ###
             # generates augmented questions. Will also contain the original question.
-            augmented_questions = await augmenter.run_augment_question(
+            augmented_questions = await qns_augmenter.run_augment_question(
                 question_prompt, selected_topic
             )
 
