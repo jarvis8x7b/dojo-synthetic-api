@@ -18,7 +18,9 @@ from commons.utils.logging import log_to_langfuse
 
 
 class LintResult(BaseModel):
-    return_code: int = Field(description="status code returned from ESLint")
+    return_code: int = Field(
+        description="status code returned from ESLint"
+    )  # 1 if errors, 0 if no errors
     output: str = Field(description="stdout messages from ESLint")
     error: str = Field(description="stderr messages from ESLint")
     input: str = Field(description="input code passed to ESLint")
@@ -135,11 +137,12 @@ async def _fix_syntax_errors(
 
 
 async def lint_and_fix_code(
-    client: AsyncInstructor, model: str, answer: CodeAnswer, id: str
-):
+    client: AsyncInstructor, model: str, answer: CodeAnswer, id: str, attempt: int = 1
+) -> CodeAnswer:
     """
     @dev Executes ESlint on the input index.js file and will query LLM to fix any errors.
     @dev Will update the input answer object in-place with a fixed index.js file.
+    @dev will recursively call itself 3 times to fix any syntax errors. Throw error on 3rd attempt.
     @param client: LLM Client object
     @param model: name of the LLM model used as a string
     @param answer: CodeAnswer object that is modified in-place
@@ -153,15 +156,28 @@ async def lint_and_fix_code(
     # lint index.js, if there are errors (return_code is 1), then fix them with _fix_syntax_errors()
     lint_response = lint_code(answer.files[js_index].content, id)
     if lint_response.return_code == 1:
+        if attempt == 3:
+            raise Exception(
+                f"{id} failed to resolve linter errors after 3 attempts: {lint_response.output}"
+            )
         # logger.info(f"{id} linter err: {lint_response.output}")
         # logger.info(f"{id} linter input: {lint_response.input}")
         fixed_answer = await _fix_syntax_errors(
             client, model, answer, lint_response.output, id
         )
-        return fixed_answer
-    else:
-        # if linting failed, or if there are no errors, then do nothing which will return the unmodified answer.
+
+        # lint the fixed answer
+        return await lint_and_fix_code(
+            client, model, fixed_answer, id, attempt=attempt + 1
+        )
+
+    # if linting was successful return corrected answer.
+    elif lint_response.return_code == 0:
         return answer
+    else:
+        raise Exception(
+            f"{id} unexpected linter return code: {lint_response.return_code} {lint_response.output}"
+        )
 
 
 def main():
