@@ -129,9 +129,8 @@ async def _generate_human_feedback(
         completion, raw_completion = await call_llm(client, kwargs)
 
         # log to langfuse
-        kwargs_clone = kwargs.copy()
-        kwargs_clone["response_model"] = kwargs["response_model"].model_json_schema()
-        log_to_langfuse(kwargs_clone, completion, raw_completion)
+        # kwargs["response_model"] = kwargs["response_model"].model_json_schema()
+        log_to_langfuse(kwargs, completion, raw_completion)
 
         # @dev: dojo only contains merged index.html so cannot lint off index.js
         # # lint and fix any errors
