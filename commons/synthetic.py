@@ -67,14 +67,19 @@ async def generate_question(
                     ),
                 }
             ],
-            "temperature": random.uniform(0.75, 1),
-            "max_tokens": 8192,
+            "temperature": random.uniform(0.85, 1),
+            "max_tokens": 64000,
             "max_retries": AsyncRetrying(stop=stop_after_attempt(1), reraise=True),
             "top_p": random.uniform(0.9, 1.0),
             "seed": random.randint(0, int(1e9)),  # needed for OpenAI
         }
         response_model, completion = await call_llm(client, kwargs)
         coding_question = response_model.question
+
+        # retry if generated question is under 100 tokens
+        # @dev WARNING: if question generation persistently fails (eg. model provider is down), syn-API will spam attempts to generate questions.
+        if completion.usage.completion_tokens < 100:
+            raise Exception("Incomplete generation, question is under 100 tokens")
         coding_question = additional_notes_for_question_prompt(coding_question)
 
         kwargs["topic"] = _topic.name
@@ -237,7 +242,7 @@ async def build_prompt_responses_pair():
     augment_strategy = random.choices(
         population=[AugmentStrategy.CHANGE_QUESTIONS, AugmentStrategy.CHANGE_ANSWERS],
         weights=[0.5, 0.5],
-    )[0]  # @dev to do: remove in prod, change weights to 0.5, 0.5.
+    )[0]
     client = get_llm_api_client()
     question_model = random.choice(GENERATOR_MODELS)
     answer_models = random.choice(ANSWER_MODELS)
@@ -253,7 +258,7 @@ async def build_prompt_responses_pair():
     persona = get_random_persona()
 
     # 2. randomly select a topic. change weights accordingly to choose what topic of Tasks to generate.
-    selected_topic = random.choices(list(Topics), weights=[0.45, 0.3, 0.25], k=1)[0]
+    selected_topic = random.choices(list(Topics), weights=[0.4, 0.3, 0.3], k=1)[0]
     try:
         # 3. generate a question using the topic
         question_prompt = await generate_question(
