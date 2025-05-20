@@ -21,14 +21,6 @@ def _build_question_augment_prompt(
     elif augmentation == QuestionAugmentation.ORIGINAL:
         return base_question
 
-        # @dev to-do: check if I need to recreate this logic elsewhere
-        # # early return the original unaugmented question.
-        # langfuse_context.update_current_observation(
-        #     metadata={
-        #         "question": question,
-        #         "augmentation": augmentation,
-        #     }
-        # )
     prompt = f"""
         <system>
             You are an LLM specializing in modifying existing coding questions to create similar yet distinct versions. Ultimately the questions that you generate will be implemented by a programming agent. As such, use your vast knowledge of UX and software engineering principles to make intelligent yet distinguishable modifications. Your response must only contain the modified question. Do not greet or converse with the user.
