@@ -42,7 +42,6 @@ def build_code_answer_prompt(
             - Avoid using default colours such as 'red' and 'blue'. Use appropriate shades of the colour to give a more realistic and convincing visual appearance.
             - When creating visuals, keep in mind clarity and recognizability. Visuals should be realistic when possible.
             - Ensure that your code does not use any external files such as images, videos or audio files.
-            - Ensure your code awaits for any required components to load before executing.
             - Your implementation will be viewed from a computer web browser.
             - Always briefly explain to the user how to interact with the program in a minimal and unintrusive manner. Your UI elements must be self-explanatory.
             - Never create an unlimited number of objects to prevent memory performance issues.
@@ -121,7 +120,7 @@ def build_question_with_persona(persona: str, num_requirements: int, topic: Topi
         subject = "fun, streamlined, hyper-casual web game"
         system_topic_context = "- Your question must not contain any audio features."
         user_topic_context = f"""The {subject} must have gameplay and content inspired by the persona.
-            The visuals of the {subject} must be inspired by the persona."""
+            The visuals of the {subject} must be inspired by the persona. Specify clearly the mechanics and rules of the game."""
     elif topic == Topics.SCIENCE:
         subject = "streamlined, interactive simulation"
         system_topic_context = "- Your question must not contain any audio features."
