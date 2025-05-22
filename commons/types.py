@@ -16,7 +16,6 @@ class Topics(Enum):
 class FileObject(BaseModel):
     filename: str = Field(description="Name of the file")
     content: str = Field(description="The code contents of the file.")
-    language: str = Field(description="Programming language of the file")
 
 
 class CodeAnswer(BaseModel):

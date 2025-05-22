@@ -319,11 +319,7 @@ async def build_prompt_responses_pair():
         # merge generated JS code into HTML file
         result = merge_js_and_html(ans.answer)
         formatted_files = [
-            {
-                "filename": file.filename,
-                "content": file.content,
-                "language": file.language,
-            }
+            {"filename": file.filename, "content": file.content}
             for file in result.files
         ]
 
