@@ -67,10 +67,10 @@ async def generate_question(
                     ),
                 }
             ],
-            "temperature": random.uniform(0.85, 1),
+            "temperature": random.uniform(0, 1),
             "max_tokens": 64000,
             "max_retries": AsyncRetrying(stop=stop_after_attempt(1), reraise=True),
-            "top_p": random.uniform(0.9, 1.0),
+            "top_p": random.uniform(0, 0.8),
             "seed": random.randint(0, int(1e9)),  # needed for OpenAI
         }
         response_model, completion = await call_llm(client, kwargs)
@@ -122,9 +122,14 @@ async def generate_answer(
         "model": model,
         "messages": messages,
         "max_retries": AsyncRetrying(stop=stop_after_attempt(1), reraise=True),
-        "temperature": 0.0,
+        "temperature": random.uniform(0, 0.1),
         "max_tokens": 64000,
-        "top_p": random.uniform(0.9, 1.0),
+        "top_p": random.uniform(0, 0.6),
+        "response_format": {
+            "type": "json_object",
+            "response_schema": CodeAnswer.model_json_schema(),
+            "enforce_validation": True,
+        },
     }
     if model.startswith("openai"):
         kwargs["seed"] = random.randint(0, cast(int, 1e9))  # needed for OpenAI
@@ -319,11 +324,7 @@ async def build_prompt_responses_pair():
         # merge generated JS code into HTML file
         result = merge_js_and_html(ans.answer)
         formatted_files = [
-            {
-                "filename": file.filename,
-                "content": file.content,
-                "language": file.language,
-            }
+            {"filename": file.filename, "content": file.content}
             for file in result.files
         ]
 

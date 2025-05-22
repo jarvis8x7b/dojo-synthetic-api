@@ -105,9 +105,9 @@ class Augmenter:
             "response_model": CodeAnswer,
             "model": self.model,
             "messages": messages,
-            "temperature": 0.0,
+            "temperature": random.uniform(0, 0.1),
             "max_tokens": 64000,
-            "top_p": random.uniform(0.9, 1.0),
+            "top_p": random.uniform(0, 0.6),
             "response_format": {
                 "type": "json_object",
                 "response_schema": CodeAnswer.model_json_schema(),
@@ -182,9 +182,9 @@ class Augmenter:
                     ),
                 }
             ],
-            "temperature": 0.0,
+            "temperature": random.uniform(0, 1),
             "max_tokens": 8192,
-            "top_p": 0.9,
+            "top_p": random.uniform(0, 0.6),
         }
 
         if self.model.startswith("openai"):
