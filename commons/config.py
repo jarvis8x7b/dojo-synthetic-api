@@ -102,7 +102,8 @@ GENERATOR_MODELS = [
     # "anthropic/claude-3-5-haiku",
     # "deepseek/deepseek-r1",
     # "deepseek/deepseek-chat-v3-0324",
-    "google/gemini-2.5-flash-preview",
+    # "google/gemini-2.5-flash-preview",
+    "google/gemini-2.5-flash-preview-05-20",
 ]
 
 ANSWER_MODELS = [
@@ -112,5 +113,6 @@ ANSWER_MODELS = [
     # "anthropic/claude-3.5-sonnet",
     # "deepseek/deepseek-r1",
     # "deepseek/deepseek-chat-v3-0324",
-    "google/gemini-2.5-flash-preview",
+    # "google/gemini-2.5-flash-preview",
+    "google/gemini-2.5-flash-preview-05-20",
 ]
