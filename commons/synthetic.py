@@ -125,6 +125,11 @@ async def generate_answer(
         "temperature": 0.0,
         "max_tokens": 64000,
         "top_p": random.uniform(0.9, 1.0),
+        "response_format": {
+            "type": "json_object",
+            "response_schema": CodeAnswer.model_json_schema(),
+            "enforce_validation": True,
+        },
     }
     if model.startswith("openai"):
         kwargs["seed"] = random.randint(0, cast(int, 1e9))  # needed for OpenAI
