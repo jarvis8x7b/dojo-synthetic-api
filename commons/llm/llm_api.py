@@ -1,7 +1,9 @@
+import asyncio
+from typing import Any
+
 import instructor
 from dotenv import load_dotenv
 from instructor import Mode
-from loguru import logger
 from openai import AsyncOpenAI
 from strenum import StrEnum
 
@@ -52,7 +54,7 @@ def _get_llm_api_kwargs(provider: Provider) -> dict[str, str]:
     if not kwargs:
         raise ValueError(f"Unknown provider specified , provider: {provider}")
 
-    logger.debug(f"Using llm api provider: {provider}")
+    # logger.debug(f"Using llm api provider: {provider}")
     for key, value in kwargs.items():
         if value is None:
             raise ValueError(f"Missing value: {value} for {key}")
@@ -76,5 +78,29 @@ def get_llm_api_client(
     kwargs = _get_llm_api_kwargs(provider)
     return instructor.from_openai(
         AsyncOpenAI(api_key=kwargs["api_key"], base_url=kwargs["base_url"]),
-        mode=Mode.MD_JSON,
+        mode=Mode.JSON,
     )
+
+
+async def call_llm(client: instructor.AsyncInstructor, kwargs: dict[str, Any]):
+    """
+    Call the llm with the given kwargs with a 10 minutes timeout.
+    """
+    try:
+        response_model, completion = await asyncio.wait_for(
+            client.chat.completions.create_with_completion(**kwargs), timeout=600
+        )
+        return response_model, completion
+    except asyncio.TimeoutError:
+        # if timeout triggers, try with fallback model
+        # @dev this is ugly - make this a new function?
+        kwargs["model"] = "anthropic/claude-3.5-sonnet"
+        try:
+            response_model, completion = await asyncio.wait_for(
+                client.chat.completions.create_with_completion(**kwargs), timeout=600
+            )
+            return response_model, completion
+        except Exception:
+            raise
+    except Exception:
+        raise

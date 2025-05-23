@@ -46,37 +46,12 @@ class GenerationSettings(BaseSettings):
     buffer_size: int = Field(default=4)
 
 
-class ReWOOSettings(BaseSettings):
-    # used to generate the plan
-    planner: str = Field(default="openai/gpt-4-turbo")
-    # used to determine if given the plan, task, and evidence, the solution fulfils the task
-    solver: str = Field(default="anthropic/claude-3.5-sonnet")
-    # we MUST use gpt-4-turbo, only this is supported for parallel tool calls, used to generate the tool call params
-    func_call_builder: str = Field(default="openai/gpt-4-turbo")
-
-    # used as a maximum time that a step has to wait for dependencies to resolve
-    max_dep_resolve_sec: int = Field(default=60)
-    # used as a maximum time that the WHOLE process takes for `plan_and_solve`
-    max_solve_time: int = Field(default=180)
-
-    class ToolCallModelConfig(BaseSettings):
-        # let an LLM call another LLM
-        use_llm: str = Field(default="anthropic/claude-3.5-sonnet")
-        # use this LLM when attempting to solve the code by feeding the execution feedback
-        fix_code: str = Field(default="anthropic/claude-3.5-sonnet")
-
-    tool: ToolCallModelConfig = ToolCallModelConfig()
-
-
 class Settings(BaseSettings):
     langfuse: LangfuseSettings = LangfuseSettings()
     redis: RedisSettings = RedisSettings()
     llm_api: LlmApiSettings = LlmApiSettings()
     uvicorn: UvicornSettings = UvicornSettings()
     generation: GenerationSettings = GenerationSettings()
-    rewoo: ReWOOSettings = ReWOOSettings()
-
-    assert rewoo.func_call_builder == "openai/gpt-4-turbo"
 
     class Config:
         extra = "forbid"
@@ -122,12 +97,22 @@ def parse_cli_args():
 
 GENERATOR_MODELS = [
     # "anthropic/claude-3.5-sonnet",
+    # "deepseek/deepseek-r1:free",
     # "qwen/qwen-2.5-72b-instruct",
-    "anthropic/claude-3-5-haiku",
+    # "anthropic/claude-3-5-haiku",
+    # "deepseek/deepseek-r1",
+    # "deepseek/deepseek-chat-v3-0324",
+    # "google/gemini-2.5-flash-preview",
+    "google/gemini-2.5-flash-preview-05-20",
 ]
 
 ANSWER_MODELS = [
     # "qwen/qwen-2.5-coder-32b-instruct"
-    "anthropic/claude-3-5-haiku",
+    # "anthropic/claude-3-5-haiku",
+    # "deepseek/deepseek-r1:free",
     # "anthropic/claude-3.5-sonnet",
+    # "deepseek/deepseek-r1",
+    # "deepseek/deepseek-chat-v3-0324",
+    # "google/gemini-2.5-flash-preview",
+    "google/gemini-2.5-flash-preview-05-20",
 ]
