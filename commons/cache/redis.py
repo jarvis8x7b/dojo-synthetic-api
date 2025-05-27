@@ -10,6 +10,7 @@ from redis import asyncio as aioredis
 from redis.asyncio.client import Redis
 
 from commons.config import RedisSettings, get_settings, parse_cli_args
+from commons.human_feedback.types import HumanFeedbackResponse
 
 
 def build_redis_url() -> str:
@@ -24,12 +25,15 @@ def build_redis_url() -> str:
 
 class RedisCache:
     _instance: "RedisCache | None" = None
-    _key_prefix: str = "synthetic"
+    _key_prefix: str = (
+        "synthetic"  # all entries from synthetic-api should be prefixed with this
+    )
     _queue_key: str = "queue"
-    # key prefix to historical data
-    _hist_key_prefix: str = "history"
-    # key to figure out how many workers are working
-    _num_workers_active_key: str = "num_workers_active"
+    _hist_key_prefix: str = "history"  # key prefix to historical data
+    _num_workers_active_key: str = (
+        "num_workers_active"  # key to figure out how many workers are working
+    )
+    _human_feedback_key_prefix: str = "hf"
     _encoding: str = "utf-8"
     redis: Redis  # pyright: ignore[reportMissingTypeArgument]
 
@@ -174,5 +178,39 @@ class RedisCache:
         except Exception as exc:
             logger.opt(exception=True).error(
                 f"Error dequeuing data from key: {current_key}, error: {exc}"
+            )
+            raise
+
+    async def store_human_feedback(
+        self, hf_id: str, data: HumanFeedbackResponse | None
+    ):
+        """
+        If HumanFeedbackResponse exists, store it in redis using hf_id as the key.
+        If None, store an error using hf_id as the key.
+        """
+        try:
+            logger.trace(f"storing hf-task id {hf_id} in redis")
+            key = self._build_key(self._human_feedback_key_prefix, hf_id)
+
+            # if data is None, store an error for Dojo to pick-up
+            if data is None:
+                logger.error(f"No data to store for hf-task id {hf_id}")
+                error = {
+                    "hf_id": hf_id,
+                    "message": f"No data to store for hf-task id {hf_id}",
+                    "success": False,
+                }
+                error_data = json.dumps(jsonable_encoder(error)).encode(self._encoding)
+                logger.trace(f"error_as_str: {error_data}")
+                await self.redis.set(key, error_data)
+                logger.success(f"Stored error for hf-task {hf_id} in redis")
+            else:
+                # otherwise, store the HumanFeedbackResponse in redis
+                hf_data = json.dumps(jsonable_encoder(data)).encode(self._encoding)
+                await self.redis.set(key, hf_data)
+                logger.success(f"Stored hf-task {hf_id} in redis")
+        except Exception as e:
+            logger.opt(exception=True).error(
+                f"Error adding hf-task {hf_id} to redis, error: {e}"
             )
             raise
