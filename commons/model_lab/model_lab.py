@@ -1,27 +1,22 @@
 import asyncio
 import os
-import random
 
 from dotenv import load_dotenv
-from instructor import AsyncInstructor
-from langfuse.decorators import observe
 from loguru import logger
 
 from commons.dataset.personas import get_random_persona, load_persona_dataset
-from commons.llm import call_llm, get_llm_api_client
+from commons.llm import get_llm_api_client
 from commons.synthetic import (
-    CodeAnswer,
     generate_answer,
     generate_question,
     merge_js_and_html,
 )
 from commons.types import Topics
-from commons.utils.logging import log_to_langfuse
 
 load_dotenv()
 
 """
-    model_lab.py
+    model_lab.py is an EXPERIMENTAL script to test syn-api features. This is not production code.
     1. generate a question from each topic
     2. send each question to each model
     3. save all results as a json file
@@ -42,11 +37,11 @@ question_model = "google/gemini-2.5-flash-preview"
 answer_models = [
     # "deepseek/deepseek-r1",
     # "deepseek/deepseek-r1:free",
-    "deepseek/deepseek-chat-v3-0324",
-    "google/gemini-2.5-flash-preview",
-    # "deepseek/deepseek-chat-v3-0324:free",
-    # "qwen/qwen2.5-32b-instruct",  # 0.79/M
-    # "qwen/qwq-32b",  # 0.12/M in 0.18/M out
+    # "deepseek/deepseek-chat-v3-0324",
+    # "google/gemini-2.5-flash-preview",
+    "google/gemini-2.5-flash-preview-05-20",
+    "anthropic/claude-sonnet-4",
+    "google/gemini-2.5-pro-preview",
     # # "anthropic/claude-3.7-sonnet",
     # # "anthropic/claude-3.5-sonnet",
     # "anthropic/claude-3.5-haiku",
@@ -56,7 +51,13 @@ OUTPUT_FILE = "syn-gen-trials.json"
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
-async def main():
+async def gen_default_qa_tasks(format: str = "json") -> list:
+    """
+    generates questions for each topic, and then generates answers for each question with each answer_model
+    """
+    if format not in ["json", "redis"]:
+        raise ValueError("Invalid format")
+
     logger.info("Starting standalone synthetic data generation")
 
     load_persona_dataset()
@@ -90,10 +91,14 @@ async def main():
                 answer_tasks.append((model, q, task))
 
         # Wait for all answers to be generated
-        answers = []
         answer_results = await asyncio.gather(
             *[task for _, _, task in answer_tasks], return_exceptions=True
         )
+
+        # Group answers by question
+        question_to_answers = {}
+        for q in questions:
+            question_to_answers[q["question"]] = []
 
         # Process results, handling any exceptions
         for (model, q, _), result in zip(answer_tasks, answer_results, strict=False):
@@ -115,14 +120,103 @@ async def main():
             logger.success(f"Generated {q['topic'].name} answer with model: {model}")
             # merge generated index.js into index.html
             merged_answer = merge_js_and_html(result.answer)
-            answers.append(
-                {
+
+            # save and format to redis
+            if format == "redis":
+                # upload to redis process:
+                formatted_files = [
+                    {"filename": file.filename, "content": file.content}
+                    for file in merged_answer.files
+                ]
+                answer_data = {
+                    "model": result.model,
+                    "completion": {"files": formatted_files},
+                    "cid": result.id,
+                }
+                question_to_answers[q["question"]].append(answer_data)
+
+            elif format == "json":
+                # save and format to local json file
+                answer_data = {
                     "name": f"{model}_{q['topic'].name}",
                     "answer": merged_answer,
                     "question": q["question"],
                 }
-            )
+                question_to_answers[q["question"]].append(answer_data)
 
+        # Format for return based on format
+        if format == "redis":
+            # Return list of prompt-responses pairs for Redis upload
+            result = []
+            for question, answers in question_to_answers.items():
+                if not answers:  # Skip questions with no answers
+                    continue
+
+                # Create ground truth using cid from each answer as keys
+                ground_truth = {answer["cid"]: i for i, answer in enumerate(answers)}
+
+                result.append(
+                    {
+                        "prompt": question,
+                        "responses": answers,
+                        "ground_truth": ground_truth,
+                        "metadata": {"augment_type": "model_lab"},
+                    }
+                )
+            return result
+        else:
+            # Keep existing JSON format
+            result = []
+            for _question, answers in question_to_answers.items():
+                for ans in answers:
+                    result.append(
+                        {
+                            "files": [
+                                {
+                                    "tag": ans["name"],
+                                    "filename": file.filename,
+                                    "content": file.content,
+                                    "question": ans["question"],
+                                }
+                                for file in ans["answer"].files
+                            ]
+                        }
+                    )
+            return result
+
+    except Exception as e:
+        logger.error(f"Error running model_lab.py: {e}")
+        raise e
+
+
+async def upload_experiments_to_redis(prompt_response_pairs: list) -> bool:
+    """
+    uploads outputs to redis. Use dojo/scripts/create_synthetic_task.py to push to dojo front-end.
+    Each upload contains: {"prompt": str, "responses": [list of answers with cid fields]}
+    """
+    try:
+        from commons.cache import RedisCache
+
+        r = RedisCache()
+
+        # Upload each prompt-response pair separately
+        for pair in prompt_response_pairs:
+            await r.enqueue(pair)
+
+        return True
+    except Exception as e:
+        logger.error(f"Error uploading experiments to redis: {e}")
+        return False
+
+
+async def driver():
+    format = "redis"
+    if format not in ["json", "redis"]:
+        raise ValueError("format must be either json or redis")
+    answers = await gen_default_qa_tasks(format=format)
+    if format == "redis":
+        await upload_experiments_to_redis(answers)
+    elif format == "json":
         # 3. save answers to file
         result = []
         for ans in answers:
@@ -134,7 +228,6 @@ async def main():
                             "tag": ans["name"],
                             "filename": file.filename,
                             "content": file.content,
-                            "language": file.language,
                             "question": ans["question"],
                         }
                         for file in ans["answer"].files
@@ -150,75 +243,8 @@ async def main():
             json.dump(result, f, indent=2)
         logger.info(f"Results saved to {output_path}")
 
-    except Exception as e:
-        logger.error(f"Error running model_lab.py: {e}")
-        raise
-
-
-@observe(as_type="generation", capture_input=True, capture_output=True)
-async def gen_reasoning(model: str, prompt: str, persona: str, client: AsyncInstructor):
-    logger.info(f"Generating with model: {model} for {persona}")
-    kwargs = {
-        "response_model": CodeAnswer,
-        "model": model,
-        "messages": [{"role": "user", "content": prompt}],
-        "temperature": 0.0,
-        "max_tokens": 64000,
-        "top_p": random.uniform(0.9, 1.0),
-        "response_format": {
-            "type": "json_object",
-            "response_schema": CodeAnswer.model_json_schema(),
-            "enforce_validation": True,
-        },
-    }
-
-    res, completion = await call_llm(client, kwargs)
-
-    # Get model name for file naming
-    if model == "google/gemini-2.5-flash-preview:thinking":
-        model_name = "flash-thinking"
-    else:
-        model_name = kwargs["model"].split("/")[-1]  # Extract last part of model path
-
-    # log to langfuse
-    kwargs["persona"] = persona
-    log_to_langfuse(kwargs, res, completion)
-
-    # Save individual files
-    for file in res.files:
-        # Determine file extension and create filename
-        filename = f"{model_name}{os.path.splitext(file.filename)[1]}"
-        output_path = os.path.join(CURRENT_DIR, filename)
-
-        # Write content to file
-        with open(output_path, "w") as f:
-            f.write(file.content)
-        logger.info(f"Saved {filename} to {output_path}")
-
-
-@observe(as_type="trace")
-async def run_reasoning_generation():
-    load_persona_dataset()
-
-    logger.info("Starting reasoning model generation")
-    reasoning_models = [
-        # "deepseek/deepseek-r1",
-        "google/gemini-2.5-pro-preview",
-        "google/gemini-2.5-flash-preview",
-        "google/gemini-2.5-flash-preview:thinking",
-        # "anthropic/claude-3.7-sonnet",
-    ]
-    client = get_llm_api_client()
-    persona = get_random_persona()
-    prompt = f"create the most elaborate streamlined, hyper-casual web game inspired by the theme of a {persona}. The theme should only provide you with inspiration, they are not the end user. Your game should be fun and visually engaging above all. Once you have an initial idea or two, go back and make them more fun and engaging before executing on the best. Always include instuctions on how to play the game. The game will be played on PC never on mobile devices."
-
-    # concurrently call all models
-    tasks = []
-    for model in reasoning_models:
-        tasks.append(gen_reasoning(model, prompt, persona, client))
-    await asyncio.gather(*tasks)
-
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    # asyncio.run(main())
+    asyncio.run(driver())
     # asyncio.run(run_reasoning_generation())

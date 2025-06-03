@@ -246,7 +246,7 @@ def merge_js_and_html(result: CodeAnswer) -> CodeAnswer:
 async def build_prompt_responses_pair():
     augment_strategy = random.choices(
         population=[AugmentStrategy.CHANGE_QUESTIONS, AugmentStrategy.CHANGE_ANSWERS],
-        weights=[0.5, 0.5],
+        weights=[1, 0],
     )[0]
     client = get_llm_api_client()
     question_model = random.choice(GENERATOR_MODELS)
