@@ -122,7 +122,8 @@ async def _generate_human_feedback(
         "model": model,
         "messages": messages,
         "max_retries": AsyncRetrying(stop=stop_after_attempt(2), reraise=True),
-        "temperature": 0.0,
+        "temperature": random.uniform(0, 1),
+        "top_p": random.uniform(0, 0.8),
     }
     logger.info(
         f"generating improved output for miner_response_id: {miner_response_id}"
