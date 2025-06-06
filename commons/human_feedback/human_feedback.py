@@ -101,7 +101,11 @@ async def generate_human_feedback(
 
 @observe(as_type="generation", capture_input=True, capture_output=True)
 async def _generate_human_feedback(
-    base_prompt: str, base_code: str, feedback: str, miner_response_id: str
+    base_prompt: str,
+    base_code: str,
+    feedback: str,
+    miner_response_id: str,
+    attempt_count: int = 1,
 ) -> ImprovedCode:
     """
     private func to generate improved code with a the base_prompt and base_code and feedback.
@@ -128,6 +132,7 @@ async def _generate_human_feedback(
     logger.info(
         f"generating improved output for miner_response_id: {miner_response_id}"
     )
+
     try:
         completion, raw_completion = await call_llm(client, kwargs)
         log_to_langfuse(kwargs, completion, raw_completion)
@@ -142,6 +147,23 @@ async def _generate_human_feedback(
                 )
                 completion = merge_js_and_html(completion)
                 break
+
+        # check that improved code is different from base code
+        improved_code_str = completion.model_dump_json()
+        if base_code == improved_code_str:
+            logger.error(
+                f"improved code identical with base code for miner response: {miner_response_id} attempt: {attempt_count}"
+            )
+            if attempt_count < 3:
+                return await _generate_human_feedback(
+                    base_prompt,
+                    base_code,
+                    feedback,
+                    miner_response_id,
+                    attempt_count + 1,
+                )
+            else:
+                raise Exception("failed to generate unique HFL task after max retries")
 
         return ImprovedCode(code=completion, miner_response_id=miner_response_id)
     except Exception as e:
@@ -230,8 +252,8 @@ async def _generate_human_feedback(
 #         base_code=str(dummy_code_answer),
 #         miner_feedbacks=[
 #             MinerFeedback(
-#                 hotkey="0x1234",
-#                 miner_response_id="1234",
+#                 hotkey="0xfuck",
+#                 miner_response_id="fuck",
 #                 feedback=dummy_feedback_2,
 #                 # feedback="Use colour to distinguish between intentional and unintentional fouls. Separate the code into index.js and index.html files.",
 #             )
