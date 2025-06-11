@@ -19,8 +19,11 @@ RUN npm install
 COPY main.dist/ ./main.dist/
 RUN chmod +x ./main.dist/main.bin
 
-# Copy any static files that might be needed at runtime
+# Copy only non-Python files from commons (static resources, configs, etc.)
+# Python source files are not needed since the app is compiled with Nuitka
 COPY commons/ ./commons/
+RUN find ./commons -name "*.py" -type f -delete && \
+    find ./commons -name "__pycache__" -type d -exec rm -rf {} + || true
 
 EXPOSE 5003
 
