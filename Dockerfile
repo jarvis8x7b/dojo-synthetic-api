@@ -17,11 +17,11 @@ RUN npm install
 
 # Copy the compiled standalone directory from CI/CD (will be available as build artifact)
 COPY main.dist/ ./main.dist/
-RUN chmod +x ./main.dist/main
+RUN chmod +x ./main.dist/main.bin
 
 # Copy any static files that might be needed at runtime
 COPY commons/ ./commons/
 
 EXPOSE 5003
 
-CMD ["./main.dist/main", "--env_name", "prod"]
+CMD ["./main.dist/main.bin", "--env_name", "prod"]
