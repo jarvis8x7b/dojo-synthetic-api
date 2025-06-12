@@ -23,6 +23,8 @@ from tenacity import (
 from commons.augmenter import Augmenter
 from commons.config import ANSWER_MODELS, GENERATOR_MODELS
 from commons.dataset.personas import get_random_persona
+from commons.ground_truth import GroundTruthGenerator
+from commons.ground_truth.types import GROUND_TRUTH_MODELS
 from commons.linter import lint_and_fix_code
 from commons.llm import call_llm, get_llm_api_client
 from commons.prompt_builders import (
@@ -264,6 +266,7 @@ async def build_prompt_responses_pair():
 
     # 2. randomly select a topic. change weights accordingly to choose what topic of Tasks to generate.
     selected_topic = random.choices(list(Topics), weights=[0.4, 0.3, 0.3], k=1)[0]
+    question_prompt = ""
     try:
         # 3. generate a question using the topic
         question_prompt = await generate_question(
@@ -317,9 +320,14 @@ async def build_prompt_responses_pair():
     # parse QA pairs, format and return response.
     responses = []
     synthetic_ground_truth: dict[str, int] = {}
+    ground_truth_generator = GroundTruthGenerator(client, GROUND_TRUTH_MODELS)
     for ans in final_answers:
         if not ans:
             raise RuntimeError("Error generating prompt-response pair")
+        # generate ground truth
+        logger.info(f"Generating ground truth for {ans.id}")
+        gt = await ground_truth_generator.get_ground_truth(question_prompt, ans.answer)
+        synthetic_ground_truth[ans.id] = gt.ground_truth
 
         # merge generated JS code into HTML file
         result = merge_js_and_html(ans.answer)
@@ -336,9 +344,9 @@ async def build_prompt_responses_pair():
             }
         )
 
-        if ans.augment is not None:
-            logger.debug(f"{ans.model=},{ans.id=}, {ans.augment=}")
-            synthetic_ground_truth[ans.id] = ans.augment
+        # if ans.augment is not None:
+        #     logger.debug(f"{ans.model=},{ans.id=}, {ans.augment=}")
+        #     synthetic_ground_truth[ans.id] = ans.augment
 
     # this is the return payload from the task creation API route
     # @dev the commented fields are not injested by dojo.
