@@ -1,6 +1,10 @@
 """
 takes in a question and answer,
 uses an LLM to judge how adaquately the answer implements the question as a floating point.
+
+to-do:
+- decide and implement multiple models for ground truth. Currently using only gemini 2.5 pro
+- make ground truth generation concurrent?
 """
 
 from instructor import AsyncInstructor
@@ -19,8 +23,6 @@ class GroundTruthGenerator:
         self.client: AsyncInstructor = client
         self.models = models
 
-    # async_def generate_ground_truths(self,):
-
     @observe(as_type="generation", capture_input=True, capture_output=True)
     async def get_ground_truth(self, question: str, code: CodeAnswer) -> GroundTruth:
         messages = [
@@ -32,7 +34,7 @@ class GroundTruthGenerator:
         try:
             kwargs = {
                 "response_model": GroundTruth,
-                "model": self.models[0],
+                "model": self.models[0],  # change this when we use multiple models.
                 "messages": messages,
                 "temperature": 0.0,
                 "top_p": 0.1,
