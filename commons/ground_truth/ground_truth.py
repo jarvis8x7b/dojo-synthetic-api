@@ -7,6 +7,8 @@ to-do:
 - make ground truth generation concurrent?
 """
 
+import random
+
 from instructor import AsyncInstructor
 from langfuse.decorators import observe
 from loguru import logger
@@ -32,9 +34,10 @@ class GroundTruthGenerator:
             },
         ]
         try:
+            model = random.choice(self.models)
             kwargs = {
                 "response_model": GroundTruth,
-                "model": self.models[0],  # change this when we use multiple models.
+                "model": model,
                 "messages": messages,
                 "temperature": 0.0,
                 "top_p": 0.1,
@@ -43,6 +46,7 @@ class GroundTruthGenerator:
             kwargs["question"] = question
             kwargs["code"] = code
             log_to_langfuse(kwargs, result, completion)
+            logger.info(f"Ground truth: {result.ground_truth} for {model}")
             if not isinstance(result, GroundTruth):
                 raise ValueError(
                     "Invalid response from LLM when generating ground truth"
