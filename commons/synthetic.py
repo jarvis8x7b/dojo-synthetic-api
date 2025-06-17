@@ -245,7 +245,10 @@ def merge_js_and_html(result: CodeAnswer) -> CodeAnswer:
 @observe(as_type="trace")
 async def build_prompt_responses_pair():
     augment_strategy = random.choices(
-        population=[AugmentStrategy.CHANGE_QUESTIONS, AugmentStrategy.CHANGE_ANSWERS],
+        population=[
+            AugmentStrategy.CHANGE_QUESTIONS,
+            AugmentStrategy.CHANGE_ANSWERS,
+        ],
         weights=[0.5, 0.5],
     )[0]
     client = get_llm_api_client()
@@ -255,10 +258,8 @@ async def build_prompt_responses_pair():
     # @dev make augmenter class change model based on the augment_strategy instead of making 2 augmenters
     ans_augmenter = Augmenter(client, answer_models)
     qns_augmenter = Augmenter(client, question_model)
-
     final_answers: list[GeneratedAnswer] = []
 
-    ##### START OF FUNCTION LOGIC #####
     # 1. get random persona from hugging face
     persona = get_random_persona()
 
@@ -317,12 +318,30 @@ async def build_prompt_responses_pair():
     # parse QA pairs, format and return response.
     responses = []
     synthetic_ground_truth: dict[str, int] = {}
+
+    # @dev apply decoy generation here.
+    num_decoys = 0
+    if random.random() >= 0.9:
+        num_decoys = random.choice([2, 3, 4])
+
     for ans in final_answers:
         if not ans:
             raise RuntimeError("Error generating prompt-response pair")
 
         # merge generated JS code into HTML file
         result = merge_js_and_html(ans.answer)
+
+        # set ground truth
+        if ans.augment is not None:
+            synthetic_ground_truth[ans.id] = ans.augment
+
+        if num_decoys > 0:
+            result = ans_augmenter.generate_decoy(result)
+            num_decoys -= 1
+            # set decoy groundtruth to lowest
+            synthetic_ground_truth[ans.id] = 3
+            # @dev when we merge this w dynamic-ground-truth branch, set decoy truth to 1/100
+
         formatted_files = [
             {"filename": file.filename, "content": file.content}
             for file in result.files
@@ -335,10 +354,6 @@ async def build_prompt_responses_pair():
                 "cid": ans.id,
             }
         )
-
-        if ans.augment is not None:
-            logger.debug(f"{ans.model=},{ans.id=}, {ans.augment=}")
-            synthetic_ground_truth[ans.id] = ans.augment
 
     # this is the return payload from the task creation API route
     # @dev the commented fields are not injested by dojo.

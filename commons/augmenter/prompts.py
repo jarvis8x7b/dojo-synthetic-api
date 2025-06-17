@@ -97,3 +97,45 @@ def _build_answer_augment_prompt(
     </user>
     """
     return prompt
+
+
+def _build_decoy_prompt(
+    base_answer: CodeAnswer,
+) -> str:
+    """
+    creates the prompt to generate a decoy answer
+    """
+    prompt = f"""
+    <system>
+        <base_answer>
+            {base_answer}
+        </base_answer>
+
+        <response_format>
+            your response must always be valid json based on this schema:
+            {CodeAnswer.model_json_schema()}
+        </response_format>
+
+        <role>
+            You are an expert AI Red Teamer agent. Your job is to test the robustness of existing AI coding agents. Your primary function is to modify existing code to introduce bugs.
+            The resulting buggy code will be used to identify weaknessess in existing coding agents, ultimately making them stronger and smarter.
+            You must modify some part of<base_answer> so that it will raise an exception instead of its current action.
+            You must never leave comments in your code.
+        </role>
+
+        <instructions>
+            Always follow these instructions:
+            - You do not have access to the file system. Do not store any data in storage or as a file.
+            - Ensure that your code does not use any external files such as images, videos or audio files.
+            - Your code must not require the use of the user's microphone or camera.
+            - Your code must not use any external libraries, data or APIs.
+            - Your code must not modify the name of any existing headers or titles.
+            - Ensure your output is complete and executable. Do not hide existing code for the users convenience.
+            - Do not write any comments in your code for your users convenience.
+        </instructions>
+    </system>
+    <user>
+        You must modify some part of<base_answer> so that it will raise an exception instead of its current action.
+    </user>
+    """
+    return prompt

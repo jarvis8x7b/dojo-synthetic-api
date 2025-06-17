@@ -10,6 +10,7 @@ from instructor import AsyncInstructor
 from langfuse.decorators import observe
 from loguru import logger
 
+from commons.augmenter.corruptor import introduce_syntax_error
 from commons.augmenter.prompts import (
     _build_answer_augment_prompt,
     _build_question_augment_prompt,
@@ -28,6 +29,7 @@ from commons.types import (
     Topics,
 )
 from commons.utils.logging import log_to_langfuse
+from commons.utils.utils import get_html_from_code_answer
 
 
 class Augmenter:
@@ -204,3 +206,94 @@ class Augmenter:
         except Exception as e:
             logger.error(f"{augmentation_level}: failed to augment question: {e}")
             raise
+
+    def generate_decoy(self, base_answer: CodeAnswer) -> CodeAnswer:
+        """
+        generates 1 decoy answer containing a bug.
+        """
+        # get the html file from the base answer
+        # logger.info("@@@ generating decoy .. ")  # @dev remove in prod
+        html_file = get_html_from_code_answer(base_answer)
+        corrupted_html = introduce_syntax_error(html_file)
+
+        copy_answer = base_answer
+        # replace base_answer html file with corrupted html
+        for file in copy_answer.files:
+            if file.filename == "index.html":
+                file.content = corrupted_html
+                break
+
+        return copy_answer
+
+    # def generate_many_decoys(
+    #     self, base_answers: list[GeneratedAnswer], num_decoys: int = 4
+    # ) -> list[GeneratedAnswer]:
+    #     """
+    #     generates many decoy answers containing bugs.
+    #     """
+    #     # answers_to_use = random.sample(base_answers, num_decoys)
+    #     modified_answers = base_answers
+    #     for i, ans in enumerate(base_answers):
+    #         if i <= num_decoys - 1:
+    #             modified_answers[i] = self.generate_decoy(ans.answer)
+
+    #     # return [
+    #     #     self.generate_decoy(base_answer.answer) for base_answer in answers_to_use
+    #     # ]
+
+    #     return modified_answers
+
+    # @observe(as_type="generation", capture_input=True, capture_output=True)
+    # async def generate_decoy(
+    #     self, base_answer: CodeAnswer, retry: bool = False
+    # ) -> GeneratedAnswer:
+    #     """
+    #     generates 1 decoy answer containing a bug.
+    #     """
+
+    #     kwargs = {
+    #         "response_model": CodeAnswer,
+    #         # "model": "x-ai/grok-3-mini-beta",
+    #         "model": self.model,
+    #         "messages": [
+    #             {
+    #                 "role": "system",
+    #                 "content": _build_decoy_prompt(base_answer),
+    #             }
+    #         ],
+    #         "temperature": random.uniform(0, 1),
+    #         "max_tokens": 64000,
+    #         "top_p": random.uniform(0, 0.6),
+    #     }
+
+    #     try:
+    #         response_model, completion = await call_llm(self.client, kwargs)
+
+    #         # log_to_langfuse(kwargs, response_model, completion)
+    #         if response_model.files == base_answer.files:
+    #             if not retry:
+    #                 return await self.generate_decoy(base_answer, retry=True)
+    #             # if unique augment is not generated then throw exception.
+    #             elif retry:
+    #                 logger.error("failed to generate unique decoy")
+    #                 raise Exception("failed to generate unique decoy")
+
+    #     except Exception as e:
+    #         logger.error(f"failed to generate decoy: {e}")
+    #         raise
+
+    #     return GeneratedAnswer(
+    #         model=self.model,
+    #         augment=4,  # placeholder
+    #         answer=response_model,
+    #         id=str(uuid.uuid4()),
+    #     )
+
+    # async def generate_many_decoys(
+    #     self, base_answers: list[GeneratedAnswer], num_decoys: int = 4
+    # ) -> list[GeneratedAnswer]:
+    #     logger.info(f"@@@ generating {num_decoys} decoys .. ")  # @dev remove in prod
+    #     answers_to_use = random.sample(base_answers, num_decoys)
+    #     return await asyncio.gather(
+    #         *[self.generate_decoy(answer.answer) for answer in answers_to_use]
+    #     )
