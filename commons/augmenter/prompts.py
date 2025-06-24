@@ -17,7 +17,8 @@ def _build_question_augment_prompt(
         if topic == Topics.SCIENCE:
             augment = f"Generate a new coding question similar to the original, but with a similar science experiment that is different from the original. Here is the original coding question: {base_question}"
         else:
-            augment = f"Change the subject of the question to a different related subject such that rest of the question does not need to be modified. The new subject should be distinct from the original one, yet share enough characteristics such that the requirements still make sense. ie. If the original subject is a house with a requirements of windows, the new subject should be something that could feasibly also have windows. The new subject should be as similar to the original as possible, whilst still being distinguishable. As much as possible, please retain the requirements of the question. Here is the original coding question: {base_question}."
+            augment = f"Generate a new coding question with entirely different user interactions and features. The subject and content of the question should remain as similar as possible. Here is the original coding question: {base_question}"
+            # augment = f"Change the subject of the question to a different related subject such that rest of the question does not need to be modified. The new subject should be distinct from the original one, yet share enough characteristics such that the requirements still make sense. ie. If the original subject is a house with a requirements of windows, the new subject should be something that could feasibly also have windows. The new subject should be as similar to the original as possible, whilst still being distinguishable. As much as possible, please retain the requirements of the question. Here is the original coding question: {base_question}."
     elif augmentation == QuestionAugmentation.ORIGINAL:
         return base_question
 
@@ -94,6 +95,48 @@ def _build_answer_augment_prompt(
     </system>
     <user>
         {augment}
+    </user>
+    """
+    return prompt
+
+
+def _build_decoy_prompt(
+    base_answer: CodeAnswer,
+) -> str:
+    """
+    creates the prompt to generate a decoy answer
+    """
+    prompt = f"""
+    <system>
+        <base_answer>
+            {base_answer}
+        </base_answer>
+
+        <response_format>
+            your response must always be valid json based on this schema:
+            {CodeAnswer.model_json_schema()}
+        </response_format>
+
+        <role>
+            You are an expert AI Red Teamer agent. Your job is to test the robustness of existing AI coding agents. Your primary function is to modify existing code to introduce bugs.
+            The resulting buggy code will be used to identify weaknessess in existing coding agents, ultimately making them stronger and smarter.
+            You must modify some part of<base_answer> so that it will raise an exception instead of its current action.
+            You must never leave comments in your code.
+        </role>
+
+        <instructions>
+            Always follow these instructions:
+            - You do not have access to the file system. Do not store any data in storage or as a file.
+            - Ensure that your code does not use any external files such as images, videos or audio files.
+            - Your code must not require the use of the user's microphone or camera.
+            - Your code must not use any external libraries, data or APIs.
+            - Your code must not modify the name of any existing headers or titles.
+            - Ensure your output is complete and executable. Do not hide existing code for the users convenience.
+            - Do not write any comments in your code for your users convenience.
+        </instructions>
+    </system>
+    <user>
+        You must modify some part of<base_answer> so that it will raise an exception instead of its current action.
     </user>
     """
     return prompt
