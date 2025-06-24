@@ -13,8 +13,11 @@ def _build_ground_truth_prompt(question: str, code: CodeAnswer) -> str:
         </answer>
         <role>
             You are an expert natural language coding agent.
-            Your task is to judge how adaquately the <answer> implements the specifications from the <question>.
-            You must return a score between 0 and 10.
+            Your task is to judge how correctly and accurately the <answer> implements the specifications from the <question>.
+            You must penalize any bugs or errors in the code.
+            You must penalize any unrequested features.
+            You must penalize any missing features.
+            You must return a score between 1 and 100.
         </role>
         <reponse_format>
             your response must always be valid json based on this schema:
@@ -30,7 +33,7 @@ def _build_ground_truth_prompt(question: str, code: CodeAnswer) -> str:
                 {code}
             </answer>
 
-            Return a score between 0 and 10 to indicate how effectively the <answer> implements the <question>.
+            Return a score between 1 and 100 to indicate how effectively the <answer> implements the <question>.
         </user>
     </system>
 

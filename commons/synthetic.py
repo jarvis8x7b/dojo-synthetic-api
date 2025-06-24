@@ -323,7 +323,7 @@ async def build_prompt_responses_pair():
     synthetic_ground_truth: dict[str, int] = {}
     ground_truth_generator = GroundTruthGenerator(client, GROUND_TRUTH_MODELS)
 
-    # @dev apply decoy generation here.
+    # @dev roll for decoy generation. 10% of the insert decoy tasks.
     num_decoys = 0
     if random.random() >= 0.9:
         num_decoys = random.choice([2, 3, 4])
@@ -333,22 +333,20 @@ async def build_prompt_responses_pair():
             raise RuntimeError("Error generating prompt-response pair")
         # generate ground truth
         logger.info(f"Generating ground truth for {ans.id}")
-        gt = await ground_truth_generator.get_ground_truth(question_prompt, ans.answer)
+
+        gt = await ground_truth_generator.get_mean_ground_truth(
+            question_prompt, ans.answer
+        )
+
         synthetic_ground_truth[ans.id] = gt.ground_truth
 
         # merge generated JS code into HTML file
         result = merge_js_and_html(ans.answer)
 
-        # set ground truth
-        if ans.augment is not None:
-            synthetic_ground_truth[ans.id] = ans.augment
-
         if num_decoys > 0:
             result = ans_augmenter.generate_decoy(result)
             num_decoys -= 1
-            # set decoy groundtruth to lowest
-            synthetic_ground_truth[ans.id] = 3
-            # @dev when we merge this w dynamic-ground-truth branch, set decoy truth to 1/100
+            synthetic_ground_truth[ans.id] = 1
 
         formatted_files = [
             {"filename": file.filename, "content": file.content}

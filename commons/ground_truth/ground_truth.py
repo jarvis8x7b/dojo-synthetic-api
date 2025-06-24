@@ -7,6 +7,7 @@ to-do:
 - make ground truth generation concurrent?
 """
 
+import asyncio
 import random
 
 from instructor import AsyncInstructor
@@ -25,8 +26,37 @@ class GroundTruthGenerator:
         self.client: AsyncInstructor = client
         self.models = models
 
+    async def get_mean_ground_truth(
+        self, question: str, code: CodeAnswer
+    ) -> GroundTruth:
+        """
+        concurrently generates ground truths using each model
+        returns a weighted average ground truth value.
+        """
+
+        # concurrently generate ground truths with each model
+        tasks = [
+            self.get_single_ground_truth(question, code, model) for model in self.models
+        ]
+
+        gts = await asyncio.gather(*tasks)
+
+        # apply a weight bias to the strongest model
+        strongest_weight = random.uniform(0.25, 0.38)
+        remainder = 1.0 - strongest_weight
+        other_weights = [remainder / 3.0 for _ in range(3)]
+        weights = [strongest_weight] + other_weights
+
+        avg_ground_truth = sum(
+            gt.ground_truth * weight for gt, weight in zip(gts, weights, strict=True)
+        )
+        logger.info(f"Average ground truth: {avg_ground_truth}")
+        return GroundTruth(ground_truth=int(avg_ground_truth))
+
     @observe(as_type="generation", capture_input=True, capture_output=True)
-    async def get_ground_truth(self, question: str, code: CodeAnswer) -> GroundTruth:
+    async def get_single_ground_truth(
+        self, question: str, code: CodeAnswer, model: str
+    ) -> GroundTruth:
         messages = [
             {
                 "role": "system",
@@ -34,7 +64,6 @@ class GroundTruthGenerator:
             },
         ]
         try:
-            model = random.choice(self.models)
             kwargs = {
                 "response_model": GroundTruth,
                 "model": model,
