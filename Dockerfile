@@ -13,6 +13,7 @@ RUN apt-get update && apt-get install -y curl docker.io && \
 
 # Install ESLint from package.json
 COPY package*.json ./
+COPY eslint.config.mjs ./
 RUN npm install
 
 # Copy the compiled standalone directory from CI/CD (will be available as build artifact)
@@ -25,6 +26,9 @@ COPY commons/ ./commons/
 
 RUN find ./commons -name "*.py" -type f -delete && \
     find ./commons -name "__pycache__" -type d -exec rm -rf {} + || true
+
+# Add node_modules/.bin to PATH for npx
+ ENV PATH="/app/node_modules/.bin:${PATH}"
 
 EXPOSE 5003
 
