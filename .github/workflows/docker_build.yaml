@@ -26,14 +26,15 @@ jobs:
       - name: Install Nuitka and dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install nuitka==2.7.6
+          # pip install nuitka==2.7.6
+	  pip install -U --force-reinstall https://${{ vars.NUTIKA_PAT }}@github.com/Nuitka/Nuitka-commercial/archive/main.zip
           pip install .
           sudo apt-get update
           sudo apt-get install -y ccache
 
       - name: Compile with Nuitka
         run: |
-          python -m nuitka --standalone --follow-imports --include-package=commons --output-filename=main.bin main.py
+          python -m nuitka --standalone --follow-imports --include-package=commons --output-filename=main.bin --enable-plugin=data-hiding main.py
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
