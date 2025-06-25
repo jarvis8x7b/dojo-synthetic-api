@@ -25,11 +25,11 @@ jobs:
 
       - name: Install Nuitka and dependencies
         run: |
+          sudo apt-get update
+          sudo apt-get install -y ccache patchelf
           python -m pip install --upgrade pip
           pip install -U --force-reinstall https://${{ vars.NUTIKA_PAT }}@github.com/Nuitka/Nuitka-commercial/archive/main.zip
           pip install .
-          sudo apt-get update
-          sudo apt-get install -y ccache
 
       - name: Compile with Nuitka
         run: |
