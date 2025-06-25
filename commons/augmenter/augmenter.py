@@ -28,6 +28,7 @@ from commons.types import (
     Topics,
 )
 from commons.utils.logging import log_to_langfuse
+from commons.utils.utils import reject_duplicate_ans_augment
 
 
 class Augmenter:
@@ -127,7 +128,7 @@ class Augmenter:
             result = await lint_and_fix_code(self.client, self.model, result, id)
 
             # check if generated code is same as base answer. If true then retry generation.
-            if result.files == base_answer.files:
+            if reject_duplicate_ans_augment(base_answer, result):
                 if not retry:
                     logger.error(
                         f" {id} {augmentation} answer generated is same as base_answer. Retrying ..."
