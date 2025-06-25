@@ -35,6 +35,11 @@ jobs:
         run: |
           python -m nuitka --standalone --follow-imports --include-package=commons --output-filename=main.bin --enable-plugin=data-hiding main.py
 
+      - name: Verify Nuitka output
+        run: |
+          ls -la main.dist/
+          file main.dist/main.bin
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
