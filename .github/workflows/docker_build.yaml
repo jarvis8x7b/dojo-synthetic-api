@@ -21,13 +21,12 @@ jobs:
       - name: Set up Python 3.11
         uses: actions/setup-python@v4
         with:
-          python-version: '3.11'
+          python-version: "3.11"
 
       - name: Install Nuitka and dependencies
         run: |
           python -m pip install --upgrade pip
-          # pip install nuitka==2.7.6
-	  pip install -U --force-reinstall https://${{ vars.NUTIKA_PAT }}@github.com/Nuitka/Nuitka-commercial/archive/main.zip
+          pip install -U --force-reinstall https://${{ vars.NUTIKA_PAT }}@github.com/Nuitka/Nuitka-commercial/archive/main.zip
           pip install .
           sudo apt-get update
           sudo apt-get install -y ccache
