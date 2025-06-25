@@ -1,5 +1,5 @@
 # Multi-stage build for Nuitka compilation
-FROM python:3.11-slim-buster AS runtime
+FROM python:3.11-slim AS runtime
 
 WORKDIR /app
 
