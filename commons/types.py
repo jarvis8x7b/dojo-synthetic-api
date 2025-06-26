@@ -32,8 +32,8 @@ class CodeQuestion(BaseModel):
 
 class QuestionAugmentation(Enum):
     ORIGINAL = 0
-    REMOVE_REQUIREMENTS = 1
-    ADD_REQUIREMENTS = 2
+    ADD_REQUIREMENTS = 1
+    REMOVE_REQUIREMENTS = 2
     CHANGE_ANIMATION_OBJECT = 3
 
 
