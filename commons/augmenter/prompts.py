@@ -17,7 +17,7 @@ def _build_question_augment_prompt(
         if topic == Topics.SCIENCE:
             augment = f"Generate a new coding question similar to the original, but with a similar science experiment that is different from the original. Here is the original coding question: {base_question}"
         else:
-            augment = f"Change the subject of the question to a different related subject such that rest of the question does not need to be modified. The new subject should be distinct from the original one, yet share enough characteristics such that the requirements still make sense. ie. If the original subject is a house with a requirements of windows, the new subject should be something that could feasibly also have windows. The new subject should be as similar to the original as possible, whilst still being distinguishable. As much as possible, please retain the requirements of the question. Here is the original coding question: {base_question}."
+            augment = f"Generate a new coding question with entirely different user interactions and features. The subject and content of the question should remain as similar as possible. Here is the original coding question: {base_question}"
     elif augmentation == QuestionAugmentation.ORIGINAL:
         return base_question
 
