@@ -9,9 +9,9 @@ def _build_question_augment_prompt(
     augmentation: QuestionAugmentation,
     topic: Topics,
 ) -> str:
-    if augmentation == QuestionAugmentation.REMOVE_REQUIREMENTS:
+    if augmentation == QuestionAugmentation.ADD_ONE:
         augment = f"Add one requirement to the question. Ensure your new requirement is distinct from the existing. Ensure that your new requirement does not break the functionality of the remaining requirements. Here is the generated coding question: {base_question}"
-    elif augmentation == QuestionAugmentation.ADD_REQUIREMENTS:
+    elif augmentation == QuestionAugmentation.ADD_TWO:
         augment = f"Add two requirements to the question. Ensure your new requirements are distinct from the existing. Ensure that your new requirements do not break the functionality of the remaining requirements. Here is the generated coding question: {base_question}"
     elif augmentation == QuestionAugmentation.CHANGE_ANIMATION_OBJECT:
         if topic == Topics.SCIENCE:
