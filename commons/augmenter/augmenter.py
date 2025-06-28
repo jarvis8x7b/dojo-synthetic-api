@@ -18,7 +18,7 @@ from commons.augmenter.prompts import (
 from commons.augmenter.types import (
     AnswerAugmentation,
     AugmentQuestionResponse,
-    PerformanceAugmentation,
+    PAugmentation,
 )
 from commons.linter.linter import lint_and_fix_code
 from commons.llm import call_llm
@@ -79,7 +79,7 @@ class Augmenter:
         """
         augmentations = [
             self.augment_performance(base_question, base_answer, augmentation)
-            for augmentation in PerformanceAugmentation
+            for augmentation in PAugmentation
         ]
         return await asyncio.gather(*augmentations)
 
@@ -177,14 +177,14 @@ class Augmenter:
         self,
         base_question: str,
         base_answer: CodeAnswer,
-        augmentation: PerformanceAugmentation,
+        augmentation: PAugmentation,
         retry: bool = False,
     ) -> GeneratedAnswer:
         """
         returns a single performance augmentation
         """
         # early return the original answer
-        if augmentation == PerformanceAugmentation.ORIGINAL:
+        if augmentation == PAugmentation.ORIGINAL:
             return GeneratedAnswer(
                 model=self.model,
                 augment=augmentation.value,

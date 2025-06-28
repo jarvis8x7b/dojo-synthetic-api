@@ -251,7 +251,7 @@ async def build_prompt_responses_pair():
             AugmentStrategy.CHANGE_ANSWERS,
             AugmentStrategy.PERFORMANCE,
         ],
-        weights=[0.0, 0.0, 1.0],
+        weights=[0.4, 0.2, 0.4],
     )[0]
     client = get_llm_api_client()
     question_model = random.choice(GENERATOR_MODELS)

@@ -2,7 +2,7 @@ import random
 
 from commons.augmenter.types import (
     AnswerAugmentation,
-    PerformanceAugmentation,
+    PAugmentation,
     QuestionAugmentation,
 )
 from commons.types import CodeAnswer, Topics
@@ -107,7 +107,7 @@ def _build_answer_augment_prompt(
 def _build_performance_augment_prompt(
     base_answer: CodeAnswer,
     base_question: str,
-    augmentation: PerformanceAugmentation,
+    augmentation: PAugmentation,
 ) -> str:
     """
     creates the prompt to augment a base CodeAnswer with performance issues.
@@ -116,11 +116,11 @@ def _build_performance_augment_prompt(
     answer_format = CodeAnswer.model_json_schema()
     augment = ""
 
-    if augmentation == PerformanceAugmentation.UNRESPONSIVE_UI:
+    if augmentation == PAugmentation.AUGMENT_1:
         augment = "Modify the solution so that user interactions have a noticeable delay, making the UI feel sluggish. For example, add a 1-second delay to button clicks or hover effects."
-    elif augmentation == PerformanceAugmentation.INEFFICIENT_ANIMATION:
+    elif augmentation == PAugmentation.AUGMENT_2:
         augment = "Modify the solution to make animations appear 'janky' or not smooth. You could achieve this by using inefficient rendering techniques or high-frequency DOM manipulation inside a loop."
-    elif augmentation == PerformanceAugmentation.VISUAL_GLITCH:
+    elif augmentation == PAugmentation.AUGMENT_3:
         augment = "Modify the solution to introduce a visual glitch that occurs during user interaction. For example, an element might flicker, leave a trail when dragged, or temporarily disappear."
 
     prompt = f"""

@@ -11,11 +11,11 @@ class AnswerAugmentation(Enum):
     ERROR = 3
 
 
-class PerformanceAugmentation(Enum):
+class PAugmentation(Enum):
     ORIGINAL = 0
-    UNRESPONSIVE_UI = 1
-    INEFFICIENT_ANIMATION = 2
-    VISUAL_GLITCH = 3
+    AUGMENT_1 = 1 # Unresponsive UI
+    AUGMENT_2 = 2 # Inefficient Animation
+    AUGMENT_3 = 3 # Visual Glitch
 
 
 @dataclass
