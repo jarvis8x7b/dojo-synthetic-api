@@ -265,6 +265,7 @@ class Augmenter:
         question: str,
         augmentation_level: QuestionAugmentation,
         topic: Topics,
+        retry: bool = False,
     ) -> AugmentQuestionResponse:
         """Augment the question with the given model and augmentation level."""
 
@@ -295,6 +296,17 @@ class Augmenter:
             kwargs["seed"] = random.randint(0, int(1e9))  # needed for OpenAI
         try:
             response_model, completion = await call_llm(self.client, kwargs)
+
+            # retry if augmented question is under 100 tokens
+            if completion.usage.completion_tokens < 100:
+                if not retry:
+                    return await self.augment_question(
+                        question, augmentation_level, topic, retry=True
+                    )
+                else:
+                    raise Exception(
+                        "failed to augment question over 100 tokens after max retries"
+                    )
 
             # logging
             kwargs["question"] = question
