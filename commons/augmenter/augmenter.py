@@ -12,11 +12,13 @@ from loguru import logger
 
 from commons.augmenter.prompts import (
     _build_answer_augment_prompt,
+    _build_performance_augment_prompt,
     _build_question_augment_prompt,
 )
 from commons.augmenter.types import (
     AnswerAugmentation,
     AugmentQuestionResponse,
+    PerformanceAugmentation,
 )
 from commons.linter.linter import lint_and_fix_code
 from commons.llm import call_llm
@@ -64,6 +66,20 @@ class Augmenter:
         augmentations = [
             self.augment_answer(base_question, base_answer, augmentation)
             for augmentation in AnswerAugmentation
+        ]
+        return await asyncio.gather(*augmentations)
+
+    async def run_augment_performance(
+        self, base_question: str, base_answer: CodeAnswer
+    ) -> list[GeneratedAnswer]:
+        """
+        concurrently create all performance augmentations
+        input: question, answer
+        output: list of augmentations
+        """
+        augmentations = [
+            self.augment_performance(base_question, base_answer, augmentation)
+            for augmentation in PerformanceAugmentation
         ]
         return await asyncio.gather(*augmentations)
 
@@ -134,6 +150,93 @@ class Augmenter:
                         f" {id} {augmentation} answer generated is same as base_answer. Retrying ..."
                     )
                     return await self.augment_answer(
+                        base_question, base_answer, augmentation, retry=True
+                    )
+                # if unique augment is not generated then throw exception.
+                elif retry:
+                    logger.error(
+                        f"{id} {augmentation} failed to generate unique augment"
+                    )
+                    raise Exception(
+                        f"{id} {augmentation} failed to generate unique augment"
+                    )
+
+            logger.info(f" {id} {augmentation} answer generated")
+            return GeneratedAnswer(
+                model=self.model,
+                augment=augmentation.value,
+                answer=result,
+                id=id,
+            )
+        except Exception as e:
+            logger.error(f"{id} failed to generate augmented answer: {e}")
+            raise e
+
+    @observe(as_type="generation", capture_input=True, capture_output=True)
+    async def augment_performance(
+        self,
+        base_question: str,
+        base_answer: CodeAnswer,
+        augmentation: PerformanceAugmentation,
+        retry: bool = False,
+    ) -> GeneratedAnswer:
+        """
+        returns a single performance augmentation
+        """
+        # early return the original answer
+        if augmentation == PerformanceAugmentation.ORIGINAL:
+            return GeneratedAnswer(
+                model=self.model,
+                augment=augmentation.value,
+                answer=base_answer,
+                id=str(uuid.uuid4()),
+            )
+
+        id = str(uuid.uuid4())
+
+        # build prompt
+        messages = [
+            {
+                "role": "system",
+                "content": _build_performance_augment_prompt(
+                    base_answer, base_question, augmentation
+                ),
+            },
+        ]
+
+        # query LLM
+        kwargs = {
+            "response_model": CodeAnswer,
+            "model": self.model,
+            "messages": messages,
+            "temperature": random.uniform(0, 0.1),
+            "max_tokens": 64000,
+            "top_p": random.uniform(0, 0.6),
+            "response_format": {
+                "type": "json_object",
+                "response_schema": CodeAnswer.model_json_schema(),
+                "enforce_validation": True,
+            },
+        }
+
+        try:
+            result, completion = await call_llm(self.client, kwargs)
+
+            # log to langfuse
+            kwargs["question"] = base_question
+            kwargs["augmentation_level"] = augmentation
+            log_to_langfuse(kwargs, result, completion)
+
+            # apply linting and fix syntax errors
+            result = await lint_and_fix_code(self.client, self.model, result, id)
+
+            # check if generated code is same as base answer. If true then retry generation.
+            if reject_duplicate_ans_augment(base_answer, result):
+                if not retry:
+                    logger.error(
+                        f" {id} {augmentation} answer generated is same as base_answer. Retrying ..."
+                    )
+                    return await self.augment_performance(
                         base_question, base_answer, augmentation, retry=True
                     )
                 # if unique augment is not generated then throw exception.
