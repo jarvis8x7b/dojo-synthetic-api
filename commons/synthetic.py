@@ -44,6 +44,7 @@ load_dotenv()
 class AugmentStrategy(Enum):
     CHANGE_QUESTIONS = 0
     CHANGE_ANSWERS = 1
+    PERFORMANCE = 2
 
 
 @observe(as_type="generation", capture_input=True, capture_output=True)
@@ -245,8 +246,12 @@ def merge_js_and_html(result: CodeAnswer) -> CodeAnswer:
 @observe(as_type="trace")
 async def build_prompt_responses_pair():
     augment_strategy = random.choices(
-        population=[AugmentStrategy.CHANGE_QUESTIONS, AugmentStrategy.CHANGE_ANSWERS],
-        weights=[0.5, 0.5],
+        population=[
+            AugmentStrategy.CHANGE_QUESTIONS,
+            AugmentStrategy.CHANGE_ANSWERS,
+            AugmentStrategy.PERFORMANCE,
+        ],
+        weights=[0.4, 0.2, 0.4],
     )[0]
     client = get_llm_api_client()
     question_model = random.choice(GENERATOR_MODELS)
@@ -286,6 +291,22 @@ async def build_prompt_responses_pair():
 
             # generate answer augments
             final_answers = await ans_augmenter.run_augment_answer(
+                question_prompt, base_answer.answer
+            )
+        elif augment_strategy == AugmentStrategy.PERFORMANCE:
+            ### Performance Augmentation ###
+            # generate base answer
+            base_answer = await generate_answer(
+                client=client,
+                model=answer_models,
+                question=question_prompt,
+                topic=selected_topic,
+            )
+            if base_answer is None:
+                raise ValueError("generate_answer() returned None for CodeAnswer")
+
+            # generate performance augments
+            final_answers = await ans_augmenter.run_augment_performance(
                 question_prompt, base_answer.answer
             )
         elif augment_strategy == AugmentStrategy.CHANGE_QUESTIONS:

@@ -1,6 +1,10 @@
 import random
 
-from commons.augmenter.types import AnswerAugmentation, QuestionAugmentation
+from commons.augmenter.types import (
+    AnswerAugmentation,
+    PAugmentation,
+    QuestionAugmentation,
+)
 from commons.types import CodeAnswer, Topics
 
 
@@ -9,15 +13,15 @@ def _build_question_augment_prompt(
     augmentation: QuestionAugmentation,
     topic: Topics,
 ) -> str:
-    if augmentation == QuestionAugmentation.REMOVE_REQUIREMENTS:
-        augment = f"You must remove any 1 requirement from an input coding question. Ensure that the requirement you remove will not break the functionality of the remaining requirements. Here is the coding question for you to alter: {base_question}"
-    elif augmentation == QuestionAugmentation.ADD_REQUIREMENTS:
-        augment = f"Add a new requirement to the question. Ensure your new requirements are distinct from the existing. Ensure that your new requirement does not break the functionality of the remaining requirements. Here is the generated coding question: {base_question}"
+    if augmentation == QuestionAugmentation.ADD_ONE:
+        augment = f"Add one requirement to the question. Ensure your new requirement is distinct from the existing. Ensure that your new requirement does not break the functionality of the remaining requirements. Here is the generated coding question: {base_question}"
+    elif augmentation == QuestionAugmentation.ADD_TWO:
+        augment = f"Add two requirements to the question. Ensure your new requirements are distinct from the existing. Ensure that your new requirements do not break the functionality of the remaining requirements. Here is the generated coding question: {base_question}"
     elif augmentation == QuestionAugmentation.CHANGE_ANIMATION_OBJECT:
         if topic == Topics.SCIENCE:
             augment = f"Generate a new coding question similar to the original, but with a similar science experiment that is different from the original. Here is the original coding question: {base_question}"
         else:
-            augment = f"Generate a new coding question with entirely different user interactions and features. The subject and content of the question should remain as similar as possible. Here is the original coding question: {base_question}"
+            augment = f"Change the subject of the question to a different related subject such that rest of the question does not need to be modified. The new subject should be distinct from the original one, yet share enough characteristics such that the requirements still make sense. ie. If the original subject is a house with a requirements of windows, the new subject should be something that could feasibly also have windows. The new subject should be as similar to the original as possible, whilst still being distinguishable. As much as possible, please retain the requirements of the question. Here is the original coding question: {base_question}."
     elif augmentation == QuestionAugmentation.ORIGINAL:
         return base_question
 
@@ -84,12 +88,72 @@ def _build_answer_augment_prompt(
         </role>
         <instructions>
             Always follow these instructions:
+            - Your code must not contain any comments
             - You do not have access to the file system. Do not store any data in storage or as a file.
             - Ensure that your code does not use any external files such as images, videos or audio files.
             - Your code must not require the use of the user's microphone or camera.
             - Your code must not use any external libraries, data or APIs.
             - Your code must not modify the name of any existing headers or titles.
             - Ensure your output is complete and executable. Do not hide existing code for the users convenience.
+        </instructions>
+    </system>
+    <user>
+        {augment}
+    </user>
+    """
+    return prompt
+
+
+def _build_performance_augment_prompt(
+    base_answer: CodeAnswer,
+    base_question: str,
+    augmentation: PAugmentation,
+) -> str:
+    """
+    creates the prompt to augment a base CodeAnswer with performance issues.
+    """
+
+    answer_format = CodeAnswer.model_json_schema()
+    augment = ""
+
+    if augmentation == PAugmentation.AUGMENT_1:
+        augment = "Modify the solution so that user interactions have a noticeable delay, making the UI feel sluggish. For example, add a 1-second delay to button clicks or hover effects."
+    elif augmentation == PAugmentation.AUGMENT_2:
+        augment = "Modify the solution to make animations appear 'janky' or not smooth. You could achieve this by using inefficient rendering techniques or high-frequency DOM manipulation inside a loop."
+    elif augmentation == PAugmentation.AUGMENT_3:
+        augment = "Modify the solution to introduce a visual glitch that occurs during user interaction. For example, an element might flicker, leave a trail when dragged, or temporarily disappear."
+
+    prompt = f"""
+    <system>
+        Here is the base HTML file with in-line Javascript code you must modify:
+        <base_answer>
+            {base_answer}
+        </base_answer>
+        Here are the specifications that were used to create the <base_answer>:
+        <question>
+            {base_question}
+        </question>
+
+        <response_format>
+        your response must always be valid json based on this schema:
+        {answer_format}
+        </response_format>
+
+        <role>
+             You are an expert natural language coding agent, demonstrating how bad performance choices can worsen the user experience.
+             Your objective is to {augment}
+        </role>
+        <instructions>
+            Always follow these instructions:
+            - Your code must not contain html or javascript comments
+            - Do not use words such as janky, glitch or something similar in the code
+            - You do not have access to the file system. Do not store any data in storage or as a file.
+            - Ensure that your code does not use any external files such as images, videos or audio files.
+            - Your code must not require the use of the user's microphone or camera.
+            - Your code must not use any external libraries, data or APIs.
+            - Your code must not modify the name of any existing headers or titles.
+            - Ensure your output is complete and executable. Do not hide existing code for the users convenience.
+            - The core requirements of the original question should be preserved in your modified answer.
         </instructions>
     </system>
     <user>
