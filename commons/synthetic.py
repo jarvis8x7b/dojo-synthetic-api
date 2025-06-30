@@ -328,21 +328,24 @@ async def build_prompt_responses_pair():
     if random.random() >= 0.9:
         num_decoys = random.choice([2, 3, 4])
 
+    # generate dynamic ground truth for all answers
+    logger.info("generating dynamic ground truths ...")
+    relative_ground_truths = await ground_truth_generator.run_get_rgt(
+        question_prompt, final_answers
+    )
+    for id in relative_ground_truths.keys():
+        synthetic_ground_truth[id] = relative_ground_truths[id]
+
+    # format and return response.
     for ans in final_answers:
         if not ans:
             raise RuntimeError("Error generating prompt-response pair")
         # generate ground truth
-        logger.info(f"Generating ground truth for {ans.id}")
-
-        gt = await ground_truth_generator.get_mean_ground_truth(
-            question_prompt, ans.answer
-        )
-
-        synthetic_ground_truth[ans.id] = gt.ground_truth
 
         # merge generated JS code into HTML file
         result = merge_js_and_html(ans.answer)
 
+        # insert decoy tasks if any
         if num_decoys > 0:
             result = ans_augmenter.generate_decoy(result)
             num_decoys -= 1
