@@ -13,9 +13,9 @@ class AnswerAugmentation(Enum):
 
 class PAugmentation(Enum):
     ORIGINAL = 0
-    AUGMENT_1 = 1 # Unresponsive UI
-    AUGMENT_2 = 2 # Inefficient Animation
-    AUGMENT_3 = 3 # Visual Glitch
+    AUGMENT_1 = 1  # Unresponsive UI
+    AUGMENT_2 = 2  # Inefficient Animation
+    AUGMENT_3 = 3  # Visual Glitch
 
 
 @dataclass
