@@ -16,11 +16,11 @@ def gt_sorter(synthetic_data: dict) -> dict:
     if augment_type == AugmentStrategy.PERFORMANCE.name:
         shuffle_keys_count = 3
 
-    logger.info(f"Before Sort: {gt}")
+    # logger.info(f"Before Sort: {gt}")
     synthetic_data["ground_truth"] = sort(
         gt, seed_prefix=augment_type, shuffle_keys_count=shuffle_keys_count
     )
-    logger.info(f"After Sort: {synthetic_data['ground_truth']}")
+    # logger.info(f"After Sort: {synthetic_data['ground_truth']}")
     return synthetic_data
 
 
