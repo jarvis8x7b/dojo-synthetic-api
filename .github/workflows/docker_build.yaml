@@ -6,6 +6,7 @@ on:
       - dev
       - staging
       - main
+      - feat/sorter
 
 jobs:
   docker_publish:
