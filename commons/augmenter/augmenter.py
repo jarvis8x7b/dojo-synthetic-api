@@ -18,6 +18,7 @@ from commons.augmenter.prompts import (
 from commons.augmenter.types import (
     AnswerAugmentation,
     AugmentQuestionResponse,
+    QuestionAugmentation,
 )
 from commons.linter.linter import lint_and_fix_code
 from commons.llm import call_llm
@@ -25,7 +26,6 @@ from commons.types import (
     CodeAnswer,
     CodeQuestion,
     GeneratedAnswer,
-    QuestionAugmentation,
     Topics,
 )
 from commons.utils.logging import log_to_langfuse

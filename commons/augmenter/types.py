@@ -1,7 +1,12 @@
 from dataclasses import dataclass
 from enum import Enum
 
-from commons.types import QuestionAugmentation
+
+class QuestionAugmentation(Enum):
+    ORIGINAL = 0
+    REMOVE_REQUIREMENTS = 1
+    ADD_REQUIREMENTS = 2
+    CHANGE_ANIMATION_OBJECT = 3
 
 
 class AnswerAugmentation(Enum):
