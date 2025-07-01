@@ -329,12 +329,9 @@ async def build_prompt_responses_pair():
         num_decoys = random.choice([2, 3, 4])
 
     # generate dynamic ground truth for all answers
-    logger.info("generating dynamic ground truths ...")
-    relative_ground_truths = await ground_truth_generator.run_get_rgt(
-        question_prompt, final_answers
-    )
-    for id in relative_ground_truths.keys():
-        synthetic_ground_truth[id] = relative_ground_truths[id]
+    ground_truths = await ground_truth_generator.run(question_prompt, final_answers)
+    for id in ground_truths.ground_truth.keys():
+        synthetic_ground_truth[id] = ground_truths.ground_truth[id]
 
     # format and return response.
     for ans in final_answers:
