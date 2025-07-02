@@ -30,13 +30,6 @@ class CodeQuestion(BaseModel):
     )
 
 
-class QuestionAugmentation(Enum):
-    ORIGINAL = 0
-    ADD_TWO = 1
-    ADD_ONE = 2
-    CHANGE_ANIMATION_OBJECT = 3
-
-
 @dataclass
 class GeneratedAnswer:
     id: str
