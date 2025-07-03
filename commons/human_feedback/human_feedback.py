@@ -60,7 +60,7 @@ async def generate_human_feedback(
             for miner_feedback in hf_request.miner_feedbacks
         ]
         improved_codes: List[ImprovedCode] = await asyncio.gather(*async_tasks)
-        logger.trace(f"hf generation for {hf_id} completed")
+        logger.info(f"hf generation for {hf_id} completed")
         improved_id_to_code_map = {
             data.miner_response_id: data.code for data in improved_codes
         }
@@ -163,6 +163,9 @@ async def _generate_human_feedback(
                     attempt_count + 1,
                 )
             else:
+                logger.error(
+                    f"failed to generate unique HFL task after max retries for miner_response_id: {miner_response_id}"
+                )
                 raise Exception("failed to generate unique HFL task after max retries")
 
         return ImprovedCode(code=completion, miner_response_id=miner_response_id)
