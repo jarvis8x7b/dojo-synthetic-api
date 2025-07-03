@@ -256,9 +256,6 @@ class Augmenter:
                     )
                 # if unique augment is not generated then throw exception.
                 elif retry:
-                    logger.error(
-                        f"{id} {augmentation} failed to generate unique augment"
-                    )
                     raise Exception(
                         f"{id} {augmentation} failed to generate unique augment"
                     )
