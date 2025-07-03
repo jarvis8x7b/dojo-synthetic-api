@@ -2,7 +2,6 @@
 main logic for generating js/html question-answer pairs.
 """
 
-import asyncio
 import os
 import random
 import uuid
@@ -245,90 +244,37 @@ def merge_js_and_html(result: CodeAnswer) -> CodeAnswer:
 # use trace to avoid double dipping cost logging on nested observations
 @observe(as_type="trace")
 async def build_prompt_responses_pair():
-    augment_strategy = random.choices(
-        population=[
-            AugmentStrategy.CHANGE_QUESTIONS,
-            AugmentStrategy.CHANGE_ANSWERS,
-            AugmentStrategy.PERFORMANCE,
-        ],
-        weights=[0.4, 0.2, 0.4],
-    )[0]
     client = get_llm_api_client()
     question_model = random.choice(GENERATOR_MODELS)
-    answer_models = random.choice(ANSWER_MODELS)
-
-    # @dev make augmenter class change model based on the augment_strategy instead of making 2 augmenters
-    ans_augmenter = Augmenter(client, answer_models)
-    qns_augmenter = Augmenter(client, question_model)
-
+    answer_model = random.choice(ANSWER_MODELS)
+    augmenter = Augmenter(client, answer_model)
     final_answers: list[GeneratedAnswer] = []
 
-    ##### START OF FUNCTION LOGIC #####
     # 1. get random persona from hugging face
     persona = get_random_persona()
 
     # 2. randomly select a topic. change weights accordingly to choose what topic of Tasks to generate.
     selected_topic = random.choices(list(Topics), weights=[0.4, 0.3, 0.3], k=1)[0]
     try:
-        # 3. generate a question using the topic
+        # 3. generate base question using the topic
         question_prompt = await generate_question(
             client, question_model, selected_topic, persona
         )
         if question_prompt is None:
             raise ValueError("generate_question() returned null")
 
-        if augment_strategy == AugmentStrategy.CHANGE_ANSWERS:
-            ### Augments Answer ###
-            # generate base answer
-            base_answer = await generate_answer(
-                client=client,
-                model=answer_models,
-                question=question_prompt,
-                topic=selected_topic,
-            )
-            if base_answer is None:
-                raise ValueError("generate_answer() returned None for CodeAnswer")
+        # 4. generate base answer
+        base_answer = await generate_answer(
+            client, answer_model, question_prompt, selected_topic, 0
+        )
+        if base_answer is None:
+            raise ValueError("generate_answer() returned null")
 
-            # generate answer augments
-            final_answers = await ans_augmenter.run_augment_answer(
-                question_prompt, base_answer.answer
-            )
-        elif augment_strategy == AugmentStrategy.PERFORMANCE:
-            ### Performance Augmentation ###
-            # generate base answer
-            base_answer = await generate_answer(
-                client=client,
-                model=answer_models,
-                question=question_prompt,
-                topic=selected_topic,
-            )
-            if base_answer is None:
-                raise ValueError("generate_answer() returned None for CodeAnswer")
+        # 5. generate unified augments
+        final_answers = [base_answer] + await augmenter.run_unified_augment(
+            question_prompt, base_answer.answer, selected_topic
+        )
 
-            # generate performance augments
-            final_answers = await ans_augmenter.run_augment_performance(
-                question_prompt, base_answer.answer
-            )
-        elif augment_strategy == AugmentStrategy.CHANGE_QUESTIONS:
-            ### Question Augmentation ###
-            # generates augmented questions. Will also contain the original question.
-            augmented_questions = await qns_augmenter.run_augment_question(
-                question_prompt, selected_topic
-            )
-
-            # concurrently generate answers for all questions
-            answers = []
-            for qn in augmented_questions:
-                answers.append(
-                    generate_answer(
-                        client,
-                        answer_models,
-                        qn.question,
-                        selected_topic,
-                        qn.augmentation_level.value,
-                    )
-                )
-            final_answers = await asyncio.gather(*answers)
     except (AuthenticationError, PermissionDeniedError) as e:
         logger.error(f"Fatal Error when generating question-answer pair: {e}")
         raise e
@@ -372,6 +318,6 @@ async def build_prompt_responses_pair():
         # "topic": selected_topic.name,
         # "persona": persona,
         "metadata": {
-            "augment_type": augment_strategy.name,
+            "augment_type": "UNIFIED",
         },
     }

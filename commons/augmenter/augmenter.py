@@ -38,53 +38,68 @@ class Augmenter:
         self.client: AsyncInstructor = client
         self.model = model
 
-    async def run_augment_question(
+    async def _gen_augment(
         self,
         base_question: str,
+        base_answer: CodeAnswer,
+        rank: int,
         topic: Topics,
     ):
         """
-        concurrently create all question augmentations
-        input: base_question, topic
-        output: list of 4 x augmented questions
+        generate 1 augmented answer for a given ground truth rank.
+        """
+        from commons.synthetic import (
+            generate_answer,  # lazy import to prevent circular import error
+        )
+
+        # randomly select an augment type based on the input rank
+        selected_augment = random.choice(
+            [QuestionAugmentation, AnswerAugmentation, PAugmentation]
+        )(rank)
+        try:
+            if isinstance(selected_augment, AnswerAugmentation):
+                augmented_answer = await self._augment_answer(
+                    base_question, base_answer, selected_augment
+                )
+            elif isinstance(selected_augment, QuestionAugmentation):
+                q = await self._augment_question(base_question, selected_augment, topic)
+                augmented_answer = await generate_answer(
+                    self.client, self.model, q.question, topic, rank
+                )
+            elif isinstance(selected_augment, PAugmentation):
+                augmented_answer = await self._augment_performance(
+                    base_question, base_answer, selected_augment
+                )
+        except Exception as e:
+            raise e
+        return augmented_answer
+
+    async def run_unified_augment(
+        self,
+        base_question: str,
+        base_answer: CodeAnswer,
+        topic: Topics,
+    ):
+        """
+        concurrently generate 3 augmentations, 1 for each ground truth rank
         """
 
-        augmented_questions = [
-            self.augment_question(base_question, augmentation_level, topic)
-            for augmentation_level in QuestionAugmentation
-        ]
-        return await asyncio.gather(*augmented_questions)
-
-    async def run_augment_answer(
-        self, base_question: str, base_answer: CodeAnswer
-    ) -> list[GeneratedAnswer]:
-        """
-        concurrently create all answer augmentations
-        input: question, answer
-        output: list of augmentations
-        """
-        augmentations = [
-            self.augment_answer(base_question, base_answer, augmentation)
-            for augmentation in AnswerAugmentation
-        ]
-        return await asyncio.gather(*augmentations)
-
-    async def run_augment_performance(
-        self, base_question: str, base_answer: CodeAnswer
-    ) -> list[GeneratedAnswer]:
-        """
-        concurrently create all performance augmentations
-        input: question, answer
-        output: list of augmentations
-        """
-        augmentations = [
-            self.augment_performance(base_question, base_answer, augmentation)
-            for augmentation in PAugmentation
-        ]
-        return await asyncio.gather(*augmentations)
+        try:
+            tasks = [
+                self._gen_augment(
+                    base_question,
+                    base_answer,
+                    rank,
+                    topic,
+                )
+                for rank in range(1, 4)
+            ]
+            return await asyncio.gather(*tasks)
+        except Exception as e:
+            raise e
 
     @observe(as_type="generation", capture_input=True, capture_output=True)
-    async def augment_answer(
+    async def _augment_answer(
         self,
         base_question: str,
         base_answer: CodeAnswer,
@@ -92,7 +107,7 @@ class Augmenter:
         retry: bool = False,
     ) -> GeneratedAnswer:
         """
-        returns a single augmentation
+        returns a single answer augmentation
         """
 
         # early return the original answer
@@ -149,7 +164,7 @@ class Augmenter:
                     logger.error(
                         f" {id} {augmentation} answer generated is same as base_answer. Retrying ..."
                     )
-                    return await self.augment_answer(
+                    return await self._augment_answer(
                         base_question, base_answer, augmentation, retry=True
                     )
                 # if unique augment is not generated then throw exception.
@@ -173,7 +188,7 @@ class Augmenter:
             raise e
 
     @observe(as_type="generation", capture_input=True, capture_output=True)
-    async def augment_performance(
+    async def _augment_performance(
         self,
         base_question: str,
         base_answer: CodeAnswer,
@@ -236,7 +251,7 @@ class Augmenter:
                     logger.error(
                         f" {id} {augmentation} answer generated is same as base_answer. Retrying ..."
                     )
-                    return await self.augment_performance(
+                    return await self._augment_performance(
                         base_question, base_answer, augmentation, retry=True
                     )
                 # if unique augment is not generated then throw exception.
@@ -260,7 +275,7 @@ class Augmenter:
             raise e
 
     @observe(as_type="generation", capture_input=True, capture_output=True)
-    async def augment_question(
+    async def _augment_question(
         self,
         question: str,
         augmentation_level: QuestionAugmentation,
@@ -300,7 +315,7 @@ class Augmenter:
             # retry if augmented question is under 100 tokens
             if completion.usage.completion_tokens < 100:
                 if not retry:
-                    return await self.augment_question(
+                    return await self._augment_question(
                         question, augmentation_level, topic, retry=True
                     )
                 else:
