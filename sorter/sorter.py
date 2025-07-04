@@ -12,7 +12,7 @@ def gt_sorter(synthetic_data: dict) -> dict:
 
     # if augment_type == AugmentStrategy.CHANGE_ANSWERS.name:
     # elif augment_type == AugmentStrategy.CHANGE_QUESTIONS.name:
-    shuffle_keys_count = 2
+    shuffle_keys_count = 3
     if augment_type == AugmentStrategy.PERFORMANCE.name:
         shuffle_keys_count = 3
 
