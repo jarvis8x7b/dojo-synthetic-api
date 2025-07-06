@@ -1,6 +1,6 @@
 import random
 from datetime import datetime, timezone
-
+import uuid
 from loguru import logger
 
 from commons.synthetic import AugmentStrategy
@@ -9,6 +9,14 @@ from commons.synthetic import AugmentStrategy
 def gt_sorter(synthetic_data: dict) -> dict:
     gt = synthetic_data["ground_truth"]
     augment_type = synthetic_data["metadata"]["augment_type"]
+    responses = synthetic_data["responses"]
+
+    uuid_sum = 0
+    for response in responses:
+        uuid_sum += uuid.UUID(response["cid"]).int
+
+    seed_prefix = f"{augment_type}-{uuid_sum}"
+    # logger.info(f"Seed Prefix: {seed_prefix}")
 
     # if augment_type == AugmentStrategy.CHANGE_ANSWERS.name:
     # elif augment_type == AugmentStrategy.CHANGE_QUESTIONS.name:
@@ -18,7 +26,7 @@ def gt_sorter(synthetic_data: dict) -> dict:
 
     # logger.info(f"Before Sort: {gt}")
     synthetic_data["ground_truth"] = sort(
-        gt, seed_prefix=augment_type, shuffle_keys_count=shuffle_keys_count
+        gt, seed_prefix=seed_prefix, shuffle_keys_count=shuffle_keys_count
     )
     # logger.info(f"After Sort: {synthetic_data['ground_truth']}")
     return synthetic_data
