@@ -1,10 +1,9 @@
+import hashlib
 import random
 import uuid
 from datetime import datetime, timezone
 
 from loguru import logger
-
-from commons.synthetic import AugmentStrategy
 
 
 def gt_sorter(synthetic_data: dict) -> dict:
@@ -17,17 +16,10 @@ def gt_sorter(synthetic_data: dict) -> dict:
         uuid_sum += uuid.UUID(response["cid"]).int
 
     seed_prefix = f"{augment_type}-{uuid_sum}"
-    # logger.info(f"Seed Prefix: {seed_prefix}")
-
-    # if augment_type == AugmentStrategy.CHANGE_ANSWERS.name:
-    # elif augment_type == AugmentStrategy.CHANGE_QUESTIONS.name:
-    shuffle_keys_count = 3
-    if augment_type == AugmentStrategy.PERFORMANCE.name:
-        shuffle_keys_count = 3
 
     # logger.info(f"Before Sort: {gt}")
     synthetic_data["ground_truth"] = sort(
-        gt, seed_prefix=seed_prefix, shuffle_keys_count=shuffle_keys_count
+        gt, seed_prefix=seed_prefix, shuffle_keys_count=3
     )
     # logger.info(f"After Sort: {synthetic_data['ground_truth']}")
     return synthetic_data
@@ -65,11 +57,15 @@ def sort(
     interval_index = minutes_since_midnight // interval_minutes
     date_str = now.strftime("%Y-%m-%d")
 
-    seed = "-".join(
+    seed_str = "-".join(
         [seed_prefix or "", date_str, str(interval_index), str(interval_minutes)]
     )
-    random.seed(seed)
-    random.shuffle(to_shuffle)
+
+    hex_seed = hashlib.sha256(seed_str.encode("utf-8")).hexdigest()
+    # logger.info(f"sha256_seed: {hex_seed}")
+
+    rng = random.Random(hex_seed)
+    rng.shuffle(to_shuffle)
 
     ordered_keys = fixed + to_shuffle + to_keep
     return {k: i for i, k in enumerate(ordered_keys)}
