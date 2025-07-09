@@ -5,8 +5,6 @@ from datetime import datetime, timezone
 
 from loguru import logger
 
-from commons.synthetic import AugmentStrategy
-
 
 def gt_sorter(synthetic_data: dict) -> dict:
     gt = synthetic_data["ground_truth"]
@@ -18,7 +16,7 @@ def gt_sorter(synthetic_data: dict) -> dict:
         uuid_sum += uuid.UUID(response["cid"]).int
 
     seed_prefix = f"{augment_type}-{uuid_sum}"
-    
+
     # logger.info(f"Before Sort: {gt}")
     synthetic_data["ground_truth"] = sort(
         gt, seed_prefix=seed_prefix, shuffle_keys_count=3
@@ -62,7 +60,7 @@ def sort(
     seed_str = "-".join(
         [seed_prefix or "", date_str, str(interval_index), str(interval_minutes)]
     )
-    
+
     hex_seed = hashlib.sha256(seed_str.encode("utf-8")).hexdigest()
     # logger.info(f"sha256_seed: {hex_seed}")
 
