@@ -7,7 +7,12 @@ import open3d as o3d
 from .augmentation_strategy_executor import execute_augmentation_strategy
 from .augmentation_strategy_generator import generate_augmentation_strategy
 from .config import ATTACK_METHODS, FIND_METHODS
-from .utils import compress_ply_to_spz, decompress_spz_to_ply, parse_ply_properties
+from .utils import (
+    compress_ply_to_spz,
+    decompress_spz_to_ply,
+    parse_ply_properties,
+    remove_open3d_comment,
+)
 
 
 def generate_three_d_gen_augmentation(num_augmentations: int = 1):
@@ -49,20 +54,21 @@ def generate_three_d_gen_augmentation(num_augmentations: int = 1):
     o3d.t.io.write_point_cloud(str(output_ply_path), augmented_pcd_tensor)
     print("Saved with properties:")
     print(parse_ply_properties(str(output_ply_path)))
+    remove_open3d_comment(str(output_ply_path))
 
     ## TODO: figure out how to do the spz compression with 404-gen spz library
     output_spz_path = test_assets_dir / "augmented_pcd_tensor.spz"
     compress_ply_to_spz(str(output_ply_path), str(output_spz_path), 3, 3)
 
-    # with open(output_spz_path, "rb") as f:
-    #     spz_file = f.read()
+    with open(output_spz_path, "rb") as f:
+        spz_file = f.read()
 
     with open(str(output_ply_path), "rb") as f:
         ply_file = f.read()
         # spz_file = pyspz.compress(ply_file, compression_level=3, workers=3)
 
     return {
-        # "spz_file": base64.b64encode(spz_file).decode("utf-8"),
+        "spz_file": base64.b64encode(spz_file).decode("utf-8"),
         "ply_file": base64.b64encode(ply_file).decode("utf-8"),
         "augmentation_strategy": augmentation_strategy,
     }

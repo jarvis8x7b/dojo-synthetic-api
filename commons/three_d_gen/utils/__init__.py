@@ -4,6 +4,7 @@ from .generate_random_quaternion import generate_random_quaternion
 from .io import (
     parse_ply_properties,
     parse_rot,
+    remove_open3d_comment,
     save_opacity,
     save_positions,
     save_rot,
@@ -21,6 +22,7 @@ __all__ = [
     "save_opacity",
     "decompress_spz_to_ply",
     "compress_ply_to_spz",
+    "remove_open3d_comment",
     "X_AXIS",
     "Y_AXIS",
     "Z_AXIS",

@@ -82,3 +82,28 @@ def parse_ply_properties(filepath: str):
                 break
 
     return properties
+
+
+def remove_open3d_comment(file_path: str):
+    """
+    Safely remove the 'Created by Open3D' comment from PLY file
+    Modifies inplace
+    """
+    try:
+        with open(file_path, "rb") as f:
+            content = f.read()
+
+        # Try to replace the comment line - if not found, content stays unchanged
+        original_content = content
+        content = content.replace(b"comment Created by Open3D\n", b"")
+
+        # Only write back if something actually changed
+        if content != original_content:
+            with open(file_path, "wb") as f:
+                f.write(content)
+            print("Removed Open3D comment")
+        else:
+            print("No Open3D comment found - file unchanged")
+
+    except Exception as e:
+        print(f"Warning: Could not process comment removal: {e}")
