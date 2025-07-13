@@ -7,6 +7,7 @@ import open3d as o3d
 from .augmentation_strategy_executor import execute_augmentation_strategy
 from .augmentation_strategy_generator import generate_augmentation_strategy
 from .config import ATTACK_METHODS, FIND_METHODS
+from .types import ThreeDGenTask
 from .utils import (
     compress_ply_to_spz,
     decompress_spz_to_ply,
@@ -15,21 +16,27 @@ from .utils import (
 )
 
 
-def generate_three_d_gen_augmentation(num_augmentations: int = 1):
-    # Get the directory of the current module
+def generate_three_d_gen_augmentation(
+    spz_file_input: str | None = None, num_augmentations: int = 1
+) -> ThreeDGenTask:
     current_dir = Path(__file__).parent
     test_assets_dir = current_dir / "test_assets"
+    if spz_file_input is not None:
+        # TODO: add support for spz file input
+        pcd_tensor = o3d.t.io.read_point_cloud(spz_file_input)
+    else:
+        # Load testing files if no input is provided
+        spz_input_path = test_assets_dir / "modern_office_building_with_windows.spz"
+        if spz_input_path.exists():
+            # TODO: move this to below once i know how to handle spz file coming in as bytes, as well as the temp directories
+            decompress_spz_to_ply(
+                str(spz_input_path),
+                str(test_assets_dir / "modern_office_building_with_windows.ply"),
+            )
 
-    ## TODO: figure out how to do the spz compression with 404-gen spz library
-    spz_input_path = test_assets_dir / "modern_office_building_with_windows.spz"
-    if spz_input_path.exists():
-        decompress_spz_to_ply(
-            str(spz_input_path),
-            str(test_assets_dir / "modern_office_building_with_windows.ply"),
-        )
+        input_ply_path = test_assets_dir / "black_and_yellow_curved_gaming_chair_v4.ply"
+        pcd_tensor = o3d.t.io.read_point_cloud(str(input_ply_path))
 
-    input_ply_path = test_assets_dir / "black_and_yellow_curved_gaming_chair_v4.ply"
-    pcd_tensor = o3d.t.io.read_point_cloud(str(input_ply_path))
     print("Loaded ply file")
     print(pcd_tensor)
 
@@ -52,11 +59,11 @@ def generate_three_d_gen_augmentation(num_augmentations: int = 1):
     del augmented_pcd_tensor.point["normals"]
 
     o3d.t.io.write_point_cloud(str(output_ply_path), augmented_pcd_tensor)
+    remove_open3d_comment(str(output_ply_path))
     print("Saved with properties:")
     print(parse_ply_properties(str(output_ply_path)))
-    remove_open3d_comment(str(output_ply_path))
 
-    ## TODO: figure out how to do the spz compression with 404-gen spz library
+    # TODO: need to think about how to handle the temp directories
     output_spz_path = test_assets_dir / "augmented_pcd_tensor.spz"
     compress_ply_to_spz(str(output_ply_path), str(output_spz_path), 3, 3)
 
@@ -65,13 +72,12 @@ def generate_three_d_gen_augmentation(num_augmentations: int = 1):
 
     with open(str(output_ply_path), "rb") as f:
         ply_file = f.read()
-        # spz_file = pyspz.compress(ply_file, compression_level=3, workers=3)
 
-    return {
-        "spz_file": base64.b64encode(spz_file).decode("utf-8"),
-        "ply_file": base64.b64encode(ply_file).decode("utf-8"),
-        "augmentation_strategy": augmentation_strategy,
-    }
+    return ThreeDGenTask(
+        spz_file=base64.b64encode(spz_file).decode("utf-8"),
+        ply_file=base64.b64encode(ply_file).decode("utf-8"),
+        augment=num_augmentations,
+    )
 
 
 if __name__ == "__main__":

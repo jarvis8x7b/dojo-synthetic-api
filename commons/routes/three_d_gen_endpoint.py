@@ -9,25 +9,31 @@ It receives and returns relevant human feedback data to dojo.
 """
 
 from asyncio import sleep
+from typing import List
 
 from fastapi import APIRouter
 from loguru import logger
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from commons.three_d_gen.entrypoint import generate_three_d_gen_augmentation
+from commons.three_d_gen.types import ThreeDGenTask
 
 three_d_gen_router = APIRouter(prefix="/api")
 
 
 class ThreeDGenAugmentationResponse(BaseModel):
     success: bool
-    body: dict | None = None
+    body: List[ThreeDGenTask]
     error: str | None = None
 
 
-## TODO: change this to a post request to allow for the input of the spz file
-@three_d_gen_router.get("/three-d-gen-augmentation")
-async def request_three_d_gen_augmentation(
+class ThreeDGenAugmentationRequest(BaseModel):
+    num_augmentations: List[int] = Field(default_factory=lambda: [0, 1, 2, 3])
+    spz_file_input: str | None = Field(default=None)
+
+
+@three_d_gen_router.get("/get-three-d-gen-augmentation")
+async def get_request_three_d_gen_augmentation(
     num_augmentations: int = 1,
 ) -> ThreeDGenAugmentationResponse:
     await sleep(10)
@@ -37,6 +43,31 @@ async def request_three_d_gen_augmentation(
 
     try:
         result = generate_three_d_gen_augmentation(num_augmentations=num_augmentations)
-        return ThreeDGenAugmentationResponse(success=True, body=result, error=None)
+        return ThreeDGenAugmentationResponse(success=True, body=[result], error=None)
+    except Exception as e:
+        return ThreeDGenAugmentationResponse(success=False, body={}, error=str(e))
+
+
+@three_d_gen_router.post("/three-d-gen-augmentation")
+async def post_request_three_d_gen_augmentation(
+    request: ThreeDGenAugmentationRequest,
+) -> ThreeDGenAugmentationResponse:
+    await sleep(10)
+    logger.info(
+        f"Received 3D gen augmentation request for {request.num_augmentations} augmentations"
+    )
+    try:
+        if request.spz_file_input is None:
+            raise ValueError("Either ply_file_input or spz_file_input must be provided")
+
+        results = []
+        for num_augmentation in request.num_augmentations:
+            result = generate_three_d_gen_augmentation(
+                spz_file_input=request.spz_file_input,
+                num_augmentations=num_augmentation,
+            )
+            results.append(result)
+
+        return ThreeDGenAugmentationResponse(success=True, body=results, error=None)
     except Exception as e:
         return ThreeDGenAugmentationResponse(success=False, body={}, error=str(e))
