@@ -6,6 +6,7 @@ on:
       - dev
       - staging
       - main
+      - feat/sorter
 
 jobs:
   docker_publish:
@@ -18,8 +19,37 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v4
+        with:
+          python-version: "3.11"
+
+      - name: Install Nuitka and dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ccache patchelf
+          python -m pip install --upgrade pip
+          pip install -U --force-reinstall https://${{ vars.NUTIKA_PAT }}@github.com/Nuitka/Nuitka-commercial/archive/main.zip
+          pip install .
+
+      - name: Compile with Nuitka
+        run: |
+          python -m nuitka --standalone --follow-imports --include-package=commons --output-filename=main.bin --enable-plugin=data-hiding main.py
+
+      - name: Verify Nuitka output
+        run: |
+          ls -la main.dist/
+          file main.dist/main.bin
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Extract Branch Name
         run: |
@@ -28,16 +58,23 @@ jobs:
           echo "BRANCH_NAME=$SANITIZED_BRANCH_NAME" >> $GITHUB_ENV
 
       - name: Build and Push Docker Image with Branch Tag
-        if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/staging' || github.ref == 'refs/heads/main'
-        uses: macbre/push-to-ghcr@master
+        if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/staging' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/sorter'
+        uses: docker/build-push-action@v5
         with:
-          image_name: ${{ github.repository }}
-          image_tag: ${{ env.BRANCH_NAME }}
-          github_token: ${{ secrets.GITHUB_TOKEN }}
+          context: .
+          push: true
+          tags: ghcr.io/${{ github.repository }}:${{ env.BRANCH_NAME }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
       - name: Build and Push Docker Image with Semver Tag
         if: startsWith(github.ref, 'refs/tags/')
-        uses: macbre/push-to-ghcr@master
+        uses: docker/build-push-action@v5
         with:
-          image_name: ${{ github.repository }}
-          github_token: ${{ secrets.GITHUB_TOKEN }}
+          context: .
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}:${{ github.ref_name }}
+            ghcr.io/${{ github.repository }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

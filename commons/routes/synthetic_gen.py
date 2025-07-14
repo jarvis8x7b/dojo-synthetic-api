@@ -10,6 +10,7 @@ from commons.synthetic import (
     build_prompt_responses_pair,
 )
 from commons.worker import WorkerManager
+from sorter import gt_sorter
 
 synthetic_gen_router = APIRouter(prefix="/api")
 cache = RedisCache()
@@ -44,6 +45,7 @@ async def generate_synthetic_data():
             raise Exception("Failed to get QA pair from cache")
         try:
             result = json.loads(qa_pair)
+            result = gt_sorter(result)
         except json.JSONDecodeError:
             result = {}
 
