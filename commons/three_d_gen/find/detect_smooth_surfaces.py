@@ -4,8 +4,8 @@ import open3d as o3d
 
 def detect_smooth_surfaces(
     pcd_tensor: o3d.t.geometry.PointCloud,
-    smoothness_threshold: float = 0.1,
-    k_neighbors: int = 30,
+    smoothness_threshold: float,
+    k_neighbors: int,
 ) -> np.ndarray:
     """
     Detect points that lie on smooth surfaces based on normal consistency.

@@ -4,8 +4,8 @@ import open3d as o3d
 
 def detect_edges(
     pcd_tensor: o3d.t.geometry.PointCloud,
-    edge_threshold: float = 0.5,
-    k_neighbors: int = 30,
+    edge_threshold: float,
+    k_neighbors: int,
 ) -> np.ndarray:
     """
     Detect points that lie on smooth surfaces based on normal consistency.

@@ -23,6 +23,8 @@ def execute_augmentation_strategy(
     # Set random seed for reproducibility
     random.seed(strategy.rng_seed)
 
+    result_pcd_tensor = pcd_tensor.clone()
+
     # Execute each augmentation technique
     for find_method_name, attack_method_name in strategy.augmentation_technique_list:
         print(f"Executing: {find_method_name} -> {attack_method_name}")
@@ -44,6 +46,8 @@ def execute_augmentation_strategy(
         if attack_method_info.get("seed_needed", False):
             params["seed"] = strategy.rng_seed
 
-        pcd_tensor = attack_method_info["func"](pcd_tensor, mask, **params)
+        result_pcd_tensor = attack_method_info["func"](
+            result_pcd_tensor, mask, **params
+        )
 
-    return pcd_tensor
+    return result_pcd_tensor

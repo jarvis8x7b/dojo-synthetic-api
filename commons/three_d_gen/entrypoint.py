@@ -50,8 +50,8 @@ def generate_three_d_gen_augmentation(
             str(temp_dir / "modern_office_building_with_windows_preprocessed.ply"),
             str(temp_dir / "modern_office_building_with_windows_ready.ply"),
         )
-        # input_ply_path = temp_dir / "modern_office_building_with_windows_ready.ply"
-        input_ply_path = test_assets_dir / "black_and_yellow_curved_gaming_chair_v4.ply"
+        input_ply_path = temp_dir / "modern_office_building_with_windows_ready.ply"
+
         pcd_tensor = o3d.t.io.read_point_cloud(str(input_ply_path))
 
     print("Loaded ply file")
