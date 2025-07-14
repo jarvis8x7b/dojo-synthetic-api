@@ -29,7 +29,7 @@ class ThreeDGenAugmentationResponse(BaseModel):
 
 class ThreeDGenAugmentationRequest(BaseModel):
     num_augmentations: List[int] = Field(default_factory=lambda: [0, 1, 2, 3])
-    spz_file_input: str | None = Field(default=None)
+    spz_file: str | None = Field(default=None)
 
 
 @three_d_gen_router.get("/get-three-d-gen-augmentation")
@@ -45,7 +45,7 @@ async def get_request_three_d_gen_augmentation(
         result = generate_three_d_gen_augmentation(num_augmentations=num_augmentations)
         return ThreeDGenAugmentationResponse(success=True, body=[result], error=None)
     except Exception as e:
-        return ThreeDGenAugmentationResponse(success=False, body={}, error=str(e))
+        return ThreeDGenAugmentationResponse(success=False, body=[], error=str(e))
 
 
 @three_d_gen_router.post("/three-d-gen-augmentation")
@@ -57,17 +57,17 @@ async def post_request_three_d_gen_augmentation(
         f"Received 3D gen augmentation request for {request.num_augmentations} augmentations"
     )
     try:
-        if request.spz_file_input is None:
+        if request.spz_file is None:
             raise ValueError("Either ply_file_input or spz_file_input must be provided")
 
         results = []
         for num_augmentation in request.num_augmentations:
             result = generate_three_d_gen_augmentation(
-                spz_file_input=request.spz_file_input,
+                spz_file=request.spz_file,
                 num_augmentations=num_augmentation,
             )
             results.append(result)
 
         return ThreeDGenAugmentationResponse(success=True, body=results, error=None)
     except Exception as e:
-        return ThreeDGenAugmentationResponse(success=False, body={}, error=str(e))
+        return ThreeDGenAugmentationResponse(success=False, body=[], error=str(e))

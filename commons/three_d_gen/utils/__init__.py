@@ -2,8 +2,10 @@ import numpy as np
 
 from .generate_random_quaternion import generate_random_quaternion
 from .io import (
+    parse_headers,
     parse_ply_properties,
     parse_rot,
+    preprocess_ply,
     remove_open3d_comment,
     save_opacity,
     save_positions,
@@ -26,6 +28,8 @@ __all__ = [
     "X_AXIS",
     "Y_AXIS",
     "Z_AXIS",
+    "parse_headers",
+    "preprocess_ply",
 ]
 
 # Standard axis constants for convenience

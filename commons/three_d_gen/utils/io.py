@@ -1,3 +1,6 @@
+import math
+from pathlib import Path
+
 import numpy as np
 import open3d as o3d
 
@@ -84,6 +87,26 @@ def parse_ply_properties(filepath: str):
     return properties
 
 
+def parse_headers(filepath: str):
+    """Parse PLY header to extract all headers"""
+    headers = []
+    print(filepath)
+    with open(filepath, "rb") as f:
+        while True:
+            line = f.readline()
+            try:
+                line_str = line.decode("ascii").strip()
+
+                if line_str == "end_header":
+                    break
+
+                headers.append(line_str)
+            except UnicodeDecodeError:
+                break
+
+    return headers
+
+
 def remove_open3d_comment(file_path: str):
     """
     Safely remove the 'Created by Open3D' comment from PLY file
@@ -107,3 +130,53 @@ def remove_open3d_comment(file_path: str):
 
     except Exception as e:
         print(f"Warning: Could not process comment removal: {e}")
+
+
+def preprocess_ply(input_path: str, output_path: str):
+    pcd_tensor = o3d.t.io.read_point_cloud(input_path)
+
+    # Convert using spherical harmonics formula
+    # TODO: account for f_rest for higher spherical harmonics (currently only handles 0th order)
+    SH_C0 = 1.0 / (2.0 * math.sqrt(math.pi))
+
+    colors = o3d.core.concatenate(
+        (
+            pcd_tensor.point["f_dc_0"],
+            pcd_tensor.point["f_dc_1"],
+            pcd_tensor.point["f_dc_2"],
+        ),
+        1,
+    )
+    colors_converted = ((0.5 + colors * SH_C0) * 255.0).clip(0, 255)
+    # colors_converted_clipped = colors_converted.clip(0, 255)
+
+    # create new point cloud
+    new_pcd_tensor = o3d.t.geometry.PointCloud()
+    new_pcd_tensor.point["positions"] = pcd_tensor.point["positions"]
+    new_pcd_tensor.point["colors"] = colors_converted
+
+    existing_properties = parse_ply_properties(input_path)
+    print(
+        [
+            prop
+            for prop in existing_properties
+            if prop not in ["x", "y", "z", "f_dc_0", "f_dc_1", "f_dc_2"]
+        ]
+    )
+
+    for prop in existing_properties:
+        if prop not in ["x", "y", "z"]:
+            attr_np = pcd_tensor.point[prop].numpy()
+            attr_np[np.isposinf(attr_np)] = 99.0
+            attr_np[np.isneginf(attr_np)] = -99.0
+            new_pcd_tensor.point[prop] = o3d.core.Tensor.from_numpy(attr_np)
+
+    o3d.t.io.write_point_cloud(output_path, new_pcd_tensor)
+    remove_open3d_comment(output_path)
+
+
+if __name__ == "__main__":
+    current_dir = Path(__file__).parent.parent
+    test_assets_dir = current_dir / "test_assets"
+    temp_dir = current_dir / "temp"
+    print(parse_ply_properties(str(temp_dir / "augmented_pcd_tensor.ply")))

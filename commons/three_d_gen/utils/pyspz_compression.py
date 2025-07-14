@@ -2,7 +2,7 @@ import time
 
 import pyspz
 
-from .io import parse_ply_properties
+from .io import parse_headers
 
 
 def decompress_spz_to_ply(spz_path, ply_path, include_normals=False):
@@ -33,7 +33,7 @@ def compress_ply_to_spz(input_ply_path, spz_path, compression_level=3, workers=3
     """
     with open(input_ply_path, "rb") as f:
         raw_data = f.read()
-    parsed_ply_data = parse_ply_properties(input_ply_path)
+    parsed_ply_data = parse_headers(input_ply_path)
     print(f"Parsed ply data: {parsed_ply_data}")
     try:
         start_time = time.perf_counter()
