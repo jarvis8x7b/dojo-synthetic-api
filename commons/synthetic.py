@@ -110,7 +110,7 @@ async def generate_answer(
             "role": "system",
             "content": build_code_answer_prompt(
                 question,
-                True,
+                False,  # @dev - disabled few shot examples for education topic.
                 topic=topic,
                 answer_format=_answer_format,
             ),
@@ -254,7 +254,8 @@ async def build_prompt_responses_pair():
     persona = get_random_persona()
 
     # 2. randomly select a topic. change weights accordingly to choose what topic of Tasks to generate.
-    selected_topic = random.choices(list(Topics), weights=[0.4, 0.3, 0.3], k=1)[0]
+    # @dev - force EDUTECH topic for this branch. change this back to a random selection in prod.
+    selected_topic = Topics.EDUCATION
     try:
         # 3. generate base question using the topic
         question_prompt = await generate_question(

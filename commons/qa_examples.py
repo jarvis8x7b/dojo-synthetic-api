@@ -10,6 +10,9 @@ def get_persona_question_examples(topic: Topics) -> str:
         return _get_science_question_examples()
     if topic == Topics.ANIMATION:
         return _get_animation_question_examples()
+    if topic == Topics.EDUCATION:
+        # TODO - add education question examples
+        return ""
 
 
 def get_answer_examples(topic: Topics) -> str:
@@ -19,6 +22,9 @@ def get_answer_examples(topic: Topics) -> str:
         return _get_animation_answer_examples()
     if topic == Topics.SCIENCE:
         return _get_science_answer_examples()
+    if topic == Topics.EDUCATION:
+        # TODO - add education answer examples
+        return ""
 
 
 def _get_game_answer_examples() -> str:

@@ -127,6 +127,11 @@ def build_question_with_persona(persona: str, num_requirements: int, topic: Topi
         user_topic_context = f"""The {subject} must demonstrate a scientific concept related to the persona.
             The visuals of the {subject} must be inspired by the persona.
             """
+    elif topic == Topics.EDUCATION:
+        subject = "interactive educational program"
+        user_topic_context = f"""The {subject} must teach a scientific concept that is inspired by the persona. The user is a primary school student.
+            The visuals of the {subject} must be inspired by the persona.
+            """
     else:
         subject = "fun, simplified, interactive visualization"
         user_topic_context = f"""The {subject} must aesthetically demonstrate something related to the persona.

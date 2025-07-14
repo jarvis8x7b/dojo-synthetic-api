@@ -11,6 +11,7 @@ class Topics(Enum):
     SCIENCE = 1
     # THREE_D = 3
     GAMES = 2
+    EDUCATION = 3
 
 
 class FileObject(BaseModel):
