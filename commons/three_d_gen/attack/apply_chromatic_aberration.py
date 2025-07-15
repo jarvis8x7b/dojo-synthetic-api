@@ -1,7 +1,7 @@
 import numpy as np
 import open3d as o3d
 
-from ..utils import save_colors  # Assuming you have this utility function
+from ..utils import save_colors
 
 
 def apply_chromatic_aberration(
@@ -12,20 +12,7 @@ def apply_chromatic_aberration(
     aberration_probability: float = 0.5,
     k_neighbors: int = 10,
 ) -> o3d.t.geometry.PointCloud:
-    """
-    Apply chromatic aberration effect - separates RGB channels slightly.
-
-    Args:
-        pcd_tensor: Open3D tensor point cloud
-        mask: Boolean mask indicating which points to apply aberration to
-        seed: Random seed for reproducibility
-        aberration_intensity: Strength of the chromatic aberration effect
-        aberration_probability: Probability that a masked point gets aberration
-        k_neighbors: Number of neighbors to consider for effect
-
-    Returns:
-        result_pcd_tensor: Point cloud with chromatic aberration applied
-    """
+    """Apply chromatic aberration effect - separates RGB channels slightly."""
     print("Applying chromatic aberration")
     print(f"Aberration intensity: {aberration_intensity}")
     print(f"Aberration probability: {aberration_probability}")
@@ -35,7 +22,6 @@ def apply_chromatic_aberration(
         seed = np.random.randint(0, 1000000)
     np.random.seed(seed)
 
-    # Early exit if no points are masked
     if not np.any(mask):
         return pcd_tensor
 
@@ -54,49 +40,50 @@ def apply_chromatic_aberration(
     if len(active_indices) == 0:
         return pcd_tensor
 
-    aberration_count = 0
-    for i in range(len(active_indices)):
-        idx = active_indices[i]
-        current_pos = positions[idx]
-        current_color = colors[idx].copy()
+    all_neighbors = []
+    valid_indices = []
 
-        # Find nearest neighbors
-        [_, neighbor_indices, _] = kdtree.search_knn_vector_3d(current_pos, k_neighbors)
+    for idx in active_indices:
+        [_, neighbor_indices, _] = kdtree.search_knn_vector_3d(
+            positions[idx], k_neighbors
+        )
+        if len(neighbor_indices) > 3:
+            all_neighbors.append(neighbor_indices[1:4])
+            valid_indices.append(idx)
 
-        if len(neighbor_indices) > 1:
-            neighbor_colors = colors[neighbor_indices[1:]]  # Exclude self
+    if len(valid_indices) == 0:
+        return pcd_tensor
 
-            # Create chromatic aberration by shifting different color channels
-            # from different neighbors
-            new_color = current_color.copy()
+    valid_indices = np.array(valid_indices)
+    neighbor_indices_array = np.array(all_neighbors)
 
-            if len(neighbor_colors) >= 3:
-                # Red channel from one neighbor
-                red_neighbor = neighbor_colors[0]
-                new_color[0] = (
-                    current_color[0] * (1.0 - aberration_intensity)
-                    + red_neighbor[0] * aberration_intensity
-                )
+    current_colors = colors[valid_indices]
 
-                # Green channel from another neighbor
-                green_neighbor = neighbor_colors[1]
-                new_color[1] = (
-                    current_color[1] * (1.0 - aberration_intensity)
-                    + green_neighbor[1] * aberration_intensity
-                )
+    red_neighbors = colors[neighbor_indices_array[:, 0]]
+    green_neighbors = colors[neighbor_indices_array[:, 1]]
+    blue_neighbors = colors[neighbor_indices_array[:, 2]]
 
-                # Blue channel from third neighbor
-                blue_neighbor = neighbor_colors[2]
-                new_color[2] = (
-                    current_color[2] * (1.0 - aberration_intensity)
-                    + blue_neighbor[2] * aberration_intensity
-                )
+    new_colors = current_colors.copy()
 
-            colors[idx] = np.clip(new_color, 0.0, 255.0)
-            aberration_count += 1
+    new_colors[:, 0] = (
+        current_colors[:, 0] * (1.0 - aberration_intensity)
+        + red_neighbors[:, 0] * aberration_intensity
+    )
+    new_colors[:, 1] = (
+        current_colors[:, 1] * (1.0 - aberration_intensity)
+        + green_neighbors[:, 1] * aberration_intensity
+    )
+    new_colors[:, 2] = (
+        current_colors[:, 2] * (1.0 - aberration_intensity)
+        + blue_neighbors[:, 2] * aberration_intensity
+    )
+
+    new_colors = np.clip(new_colors, 0.0, 255.0)
+
+    colors[valid_indices] = new_colors
 
     print(
-        f"Applied chromatic aberration to {aberration_count} out of {len(masked_indices)} gaussians"
+        f"Applied chromatic aberration to {len(valid_indices)} out of {len(masked_indices)} gaussians"
     )
 
     return save_colors(pcd_tensor, colors)

@@ -11,7 +11,7 @@ def apply_color_bleed(
     bleed_intensity: float = 0.3,
     bleed_probability: float = 0.7,
     k_neighbors: int = 15,
-    color_shift_range: float = 0.4,
+    color_blur_sigma: float = 25.0,
 ) -> o3d.t.geometry.PointCloud:
     """
     Apply color bleeding effect to masked Gaussians based on neighbor colors.
@@ -23,7 +23,7 @@ def apply_color_bleed(
         bleed_intensity: How much neighbor colors influence the point (0.0 to 1.0)
         bleed_probability: Probability that a masked point gets color bleeding
         k_neighbors: Number of neighbors to consider for color bleeding
-        color_shift_range: Maximum random color shift amount (0.0 to 1.0)
+        color_blur_sigma: Standard deviation for Gaussian color blur
 
     Returns:
         result_pcd_tensor: Point cloud with color bleeding applied
@@ -32,7 +32,7 @@ def apply_color_bleed(
     print(f"Bleed intensity: {bleed_intensity}")
     print(f"Bleed probability: {bleed_probability}")
     print(f"K neighbors: {k_neighbors}")
-    print(f"Color shift range: {color_shift_range}")
+    print(f"Color blur sigma: {color_blur_sigma}")
 
     if seed is None:
         seed = np.random.randint(0, 1000000)
@@ -60,7 +60,7 @@ def apply_color_bleed(
     )
     current_colors = colors[active_indices]
     new_colors = _blend_colors(
-        current_colors, neighbor_avg_colors, bleed_intensity, color_shift_range, seed
+        current_colors, neighbor_avg_colors, bleed_intensity, color_blur_sigma, seed
     )
     colors[active_indices] = new_colors
 
@@ -75,25 +75,20 @@ def _blend_colors(
     original_colors: np.ndarray,
     neighbor_colors: np.ndarray,
     bleed_intensity: float,
-    color_shift_range: float,
+    color_blur_sigma: float,  # Changed from color_shift_range
     seed: int,
 ) -> np.ndarray:
     """
-    Blend original color with neighbor color and add random variations.
+    Blend original color with neighbor color linearly and add Gaussian color blur.
     """
     np.random.seed(seed)
 
-    # Basic color bleeding (linear interpolation)
     base_blended = (
         original_colors * (1.0 - bleed_intensity) + neighbor_colors * bleed_intensity
     )
-
-    # Add random color shift for more organic bleeding effect
-    color_shift = np.random.uniform(-color_shift_range, color_shift_range, 3)
-    shifted_color = base_blended + color_shift
-
-    # Clamp to valid color range [0, 255]
-    final_color = np.clip(shifted_color, 0.0, 255.0)
+    color_noise = np.random.normal(0, color_blur_sigma, 3)
+    blurred_color = base_blended + color_noise
+    final_color = np.clip(blurred_color, 0.0, 255.0)
 
     return final_color
 
