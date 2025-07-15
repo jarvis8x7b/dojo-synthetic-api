@@ -1,4 +1,5 @@
 import math
+import time
 from pathlib import Path
 
 import numpy as np
@@ -27,12 +28,16 @@ def save_rot(
     """
     Save the rotation of a point cloud.
     """
+    print("saving rotations...")
+    start_time = time.perf_counter()
     result_pcd_tensor = pcd_tensor.clone()
     for i in range(4):
         rotation_component = rot[:, i : i + 1]  # Ensure shape is [N, 1]
         result_pcd_tensor.point[f"rot_{i}"] = o3d.core.Tensor(
             rotation_component, dtype=o3d.core.float32
         )
+    end_time = time.perf_counter()
+    print(f"Saved rotations in {end_time - start_time:.2f} seconds")
     return result_pcd_tensor
 
 
@@ -42,11 +47,15 @@ def save_positions(
     """
     Save the positions of a point cloud.
     """
+    print("saving positions...")
+    start_time = time.perf_counter()
     result_pcd_tensor = pcd_tensor.clone()
 
     result_pcd_tensor.point["positions"] = o3d.core.Tensor(
         positions, dtype=o3d.core.float32
     )
+    end_time = time.perf_counter()
+    print(f"Saved positions in {end_time - start_time:.2f} seconds")
     return result_pcd_tensor
 
 
@@ -56,11 +65,50 @@ def save_opacity(
     """
     Save the opacity of a point cloud.
     """
+    print("saving opacity...")
+    start_time = time.perf_counter()
     result_pcd_tensor = pcd_tensor.clone()
 
     result_pcd_tensor.point["opacity"] = o3d.core.Tensor(
         opacity, dtype=o3d.core.float32
     )
+    end_time = time.perf_counter()
+    print(f"Saved opacity in {end_time - start_time:.2f} seconds")
+    return result_pcd_tensor
+
+
+def save_colors(
+    pcd_tensor: o3d.t.geometry.PointCloud, colors: np.ndarray
+) -> o3d.t.geometry.PointCloud:
+    """
+    Save the colors of a point cloud.
+    """
+    print("saving colors...")
+
+    start_time = time.perf_counter()
+    result_pcd_tensor = pcd_tensor.clone()
+    normalized_colors = colors / 255.0
+    result_pcd_tensor.point["colors"] = o3d.core.Tensor(
+        normalized_colors, dtype=o3d.core.float32
+    )
+
+    # recalculate f_dc_0, f_dc_1, f_dc_2 with the new colors
+    SH_C0 = 1.0 / (2.0 * math.sqrt(math.pi))
+
+    new_colors_in_SH = (normalized_colors - 0.5) / SH_C0
+
+    result_pcd_tensor.point["f_dc_0"] = o3d.core.Tensor(
+        new_colors_in_SH[:, 0].reshape(-1, 1), dtype=o3d.core.float32
+    )
+    result_pcd_tensor.point["f_dc_1"] = o3d.core.Tensor(
+        new_colors_in_SH[:, 1].reshape(-1, 1), dtype=o3d.core.float32
+    )
+    result_pcd_tensor.point["f_dc_2"] = o3d.core.Tensor(
+        new_colors_in_SH[:, 2].reshape(-1, 1), dtype=o3d.core.float32
+    )
+    end_time = time.perf_counter()
+    print(f"Saved colors in {end_time - start_time:.2f} seconds")
+
     return result_pcd_tensor
 
 

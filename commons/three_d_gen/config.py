@@ -1,6 +1,9 @@
 import numpy as np
 
 from .attack import (
+    apply_chromatic_aberration,
+    apply_color_bleed,
+    apply_color_contamination,
     apply_sponge_wringing,
     apply_wavy_feel,
     create_random_orientation,
@@ -12,6 +15,7 @@ from .find import (
     detect_edges,
     detect_smooth_surfaces,
     detect_wringing_points,
+    find_random_spherical_region,
 )
 
 ATTACK_METHODS = {
@@ -50,6 +54,35 @@ ATTACK_METHODS = {
         },
         "seed_needed": True,
     },
+    "apply_color_bleed": {
+        "func": apply_color_bleed,
+        "params": {
+            "bleed_intensity": 4,
+            "bleed_probability": 0.7,
+            "k_neighbors": 15,
+            "color_shift_range": 0.4,
+        },
+        "seed_needed": True,
+    },
+    "apply_chromatic_aberration": {
+        "func": apply_chromatic_aberration,
+        "params": {
+            "aberration_intensity": 0.8,
+            "aberration_probability": 0.8,
+            "k_neighbors": 30,
+        },
+        "seed_needed": True,
+    },
+    "apply_color_contamination": {
+        "func": apply_color_contamination,
+        "params": {
+            "contamination_intensity": 0.4,
+            "contamination_probability": 0.6,
+            "k_neighbors": 20,
+            "spread_factor": 0.3,
+        },
+        "seed_needed": True,
+    },
 }
 
 FIND_METHODS = {
@@ -80,6 +113,12 @@ FIND_METHODS = {
         "params": {
             "wringing_axis": "z",
             "core_radius_ratio": 0.3,
+        },
+    },
+    "find_random_spherical_region": {
+        "func": find_random_spherical_region,
+        "params": {
+            "radius_range": (0.3, 0.5),
         },
     },
 }

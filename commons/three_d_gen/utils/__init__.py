@@ -7,6 +7,7 @@ from .io import (
     parse_rot,
     preprocess_ply,
     remove_open3d_comment,
+    save_colors,
     save_opacity,
     save_positions,
     save_rot,
@@ -30,6 +31,7 @@ __all__ = [
     "Z_AXIS",
     "parse_headers",
     "preprocess_ply",
+    "save_colors",
 ]
 
 # Standard axis constants for convenience
