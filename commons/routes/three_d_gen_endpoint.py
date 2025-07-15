@@ -57,6 +57,7 @@ async def post_request_three_d_gen_augmentation(
         f"Received 3D gen augmentation request for {request.num_augmentations} augmentations"
     )
     try:
+        # TODO: Uncomment below for integration/production testing
         # if request.spz_file is None:
         #     raise ValueError("Either ply_file_input or spz_file_input must be provided")
 

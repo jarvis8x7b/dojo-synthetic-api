@@ -5,7 +5,7 @@ import pyspz
 from .io import parse_headers
 
 
-def decompress_spz_to_ply(spz_path, ply_path, include_normals=False):
+def decompress_spz_to_ply(spz_path: str, ply_path: str, include_normals: bool = False):
     """
     Decompresses a file and saves the output as a PLY file.
     """
@@ -27,7 +27,9 @@ def decompress_spz_to_ply(spz_path, ply_path, include_normals=False):
     return decompressed_data
 
 
-def compress_ply_to_spz(input_ply_path, spz_path, compression_level=3, workers=3):
+def compress_ply_to_spz(
+    input_ply_path: str, spz_path: str, compression_level: int = 3, workers: int = 3
+):
     """
     Compresses a PLY file and saves the compressed data.
     """

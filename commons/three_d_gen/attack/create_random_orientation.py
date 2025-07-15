@@ -7,6 +7,8 @@ from ..utils import generate_random_quaternion, parse_rot, save_rot
 def create_random_orientation(
     pcd_tensor: o3d.t.geometry.PointCloud, mask: np.ndarray, seed=None
 ) -> o3d.t.geometry.PointCloud:
+    print("Creating random orientation")
+
     if seed is None:
         seed = np.random.randint(0, 1000000)
 

@@ -26,6 +26,11 @@ def apply_sponge_wringing(
     Returns:
         result_pcd_tensor: Point cloud with wringing deformation applied
     """
+    print("Applying sponge-like wringing deformation")
+    print(f"Wringing intensity: {wringing_intensity}")
+    print(f"Wringing axis: {wringing_axis}")
+    print(f"Twist turns: {twist_turns}")
+
     if seed is not None:
         np.random.seed(seed)
 

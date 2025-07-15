@@ -129,9 +129,8 @@ def main(
         # Path(__file__).absolute().parent / "processed" / "black_and_yellow_curved_gaming_chair_chaos.ply",
         # Path(__file__).absolute().parent / "preprocessing" / "black_and_yellow_curved_gaming_chair_v4.ply",
         # Path(__file__).absolute().parent / "processed" / "modern_office_building_with_windows_chaos.ply",
-        # Path(__file__).absolute().parent / "preprocessing" / "modern_office_building_with_windows_v4.ply",
         Path(__file__).absolute().parent / "temp" / "augmented_pcd_tensor.ply",
-        # Path(__file__).absolute().parent / "temp" / "decompressed_ply_from_spz_ready.ply",
+        # Path(__file__).absolute().parent / "temp" / "modern_office_building_with_windows_ready.ply",
     ),
 ) -> None:
     server = viser.ViserServer()

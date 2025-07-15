@@ -24,6 +24,11 @@ def apply_wavy_feel(
     Returns:
         result_pcd_tensor: Point cloud with wringing deformation applied
     """
+    print("Applying wavy feel")
+    print(f"Intensity: {intensity}")
+    print(f"Wave axis: {wave_axis}")
+    print(f"Wave frequency: {wave_frequency}")
+
     if seed is not None:
         np.random.seed(seed)
 

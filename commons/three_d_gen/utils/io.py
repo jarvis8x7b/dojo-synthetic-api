@@ -164,11 +164,9 @@ def remove_open3d_comment(file_path: str):
         with open(file_path, "rb") as f:
             content = f.read()
 
-        # Try to replace the comment line - if not found, content stays unchanged
         original_content = content
         content = content.replace(b"comment Created by Open3D\n", b"")
 
-        # Only write back if something actually changed
         if content != original_content:
             with open(file_path, "wb") as f:
                 f.write(content)
@@ -196,20 +194,15 @@ def preprocess_ply(input_path: str, output_path: str):
         1,
     )
     colors_converted = ((0.5 + colors * SH_C0) * 255.0).clip(0, 255)
-    # colors_converted_clipped = colors_converted.clip(0, 255)
 
-    # create new point cloud
+    # Create new point cloud
     new_pcd_tensor = o3d.t.geometry.PointCloud()
     new_pcd_tensor.point["positions"] = pcd_tensor.point["positions"]
     new_pcd_tensor.point["colors"] = colors_converted
 
     existing_properties = parse_ply_properties(input_path)
     print(
-        [
-            prop
-            for prop in existing_properties
-            if prop not in ["x", "y", "z", "f_dc_0", "f_dc_1", "f_dc_2"]
-        ]
+        f"Existing properties: {[prop for prop in existing_properties if prop not in ['x', 'y', 'z', 'f_dc_0', 'f_dc_1', 'f_dc_2']]}"
     )
 
     for prop in existing_properties:

@@ -28,6 +28,12 @@ def apply_color_bleed(
     Returns:
         result_pcd_tensor: Point cloud with color bleeding applied
     """
+    print("Applying color bleeding")
+    print(f"Bleed intensity: {bleed_intensity}")
+    print(f"Bleed probability: {bleed_probability}")
+    print(f"K neighbors: {k_neighbors}")
+    print(f"Color shift range: {color_shift_range}")
+
     if seed is None:
         seed = np.random.randint(0, 1000000)
     np.random.seed(seed)

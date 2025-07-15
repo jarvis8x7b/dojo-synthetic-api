@@ -7,6 +7,8 @@ from ..utils import parse_rot, save_rot
 def invert_orientation(
     pcd_tensor: o3d.t.geometry.PointCloud, mask: np.ndarray, seed=None
 ) -> o3d.t.geometry.PointCloud:
+    print("Inverting orientation")
+
     if seed is None:
         seed = np.random.randint(0, 1000000)
     current_rotations = parse_rot(pcd_tensor)

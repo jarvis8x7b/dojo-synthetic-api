@@ -28,6 +28,12 @@ def apply_color_contamination(
     Returns:
         result_pcd_tensor: Point cloud with color contamination applied
     """
+    print("Applying color contamination")
+    print(f"Contamination intensity: {contamination_intensity}")
+    print(f"Contamination probability: {contamination_probability}")
+    print(f"K neighbors: {k_neighbors}")
+    print(f"Spread factor: {spread_factor}")
+
     if seed is None:
         seed = np.random.randint(0, 1000000)
     np.random.seed(seed)

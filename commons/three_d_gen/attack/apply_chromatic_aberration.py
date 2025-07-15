@@ -26,6 +26,11 @@ def apply_chromatic_aberration(
     Returns:
         result_pcd_tensor: Point cloud with chromatic aberration applied
     """
+    print("Applying chromatic aberration")
+    print(f"Aberration intensity: {aberration_intensity}")
+    print(f"Aberration probability: {aberration_probability}")
+    print(f"K neighbors: {k_neighbors}")
+
     if seed is None:
         seed = np.random.randint(0, 1000000)
     np.random.seed(seed)

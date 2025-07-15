@@ -10,6 +10,9 @@ def make_gaussian_invisible(
     seed=None,
     invisible_probability: float = 0.5,
 ) -> o3d.t.geometry.PointCloud:
+    print("Making gaussians invisible")
+    print(f"Invisible probability: {invisible_probability}")
+
     if seed is None:
         seed = np.random.randint(0, 1000000)
     np.random.seed(seed)
@@ -24,10 +27,14 @@ def make_gaussian_invisible(
     # Only modify the positions that need to change
     masked_indices = np.where(mask)[0]
 
-    count = 0
-    for i in range(len(masked_indices)):
-        if np.random.random() < invisible_probability:
-            new_opacity[masked_indices[i]] = 0.0
-            count += 1
-    print(f"Made {count} out of {len(masked_indices)} gaussians invisible")
+    probability_mask = np.random.random(len(masked_indices)) < invisible_probability
+    active_indices = masked_indices[probability_mask]
+
+    if len(active_indices) == 0:
+        return pcd_tensor
+
+    new_opacity[active_indices] = 0.0
+    print(
+        f"Made {len(active_indices)} out of {len(masked_indices)} gaussians invisible"
+    )
     return save_opacity(pcd_tensor, new_opacity)
