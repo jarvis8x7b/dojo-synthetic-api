@@ -125,6 +125,6 @@ FIND_METHODS = {
 
 
 COMPATIBLE_FIND_AND_ATTACK_TECHNIQUES = {
-    "detect_wringing_points": ["apply_sponge_wringing", "apply_wavy_feel"],
-    "detect_core_points": ["apply_sponge_wringing", "apply_wavy_feel"],
+    # "detect_wringing_points": ["apply_sponge_wringing", "apply_wavy_feel"],
+    # "detect_core_points": ["apply_sponge_wringing", "apply_wavy_feel"],
 }

@@ -37,17 +37,20 @@ def generate_three_d_gen_augmentation(
             temp_dir / "decompressed_ply_from_spz_ready.ply"
         )
     else:
-        spz_input_path = test_assets_dir / "modern_office_building_with_windows.spz"
+        # spz_input_path = test_assets_dir / "modern_office_building_with_windows.spz"
+        spz_input_path = test_assets_dir / "black_yellow_gaming_chair.spz"
         if spz_input_path.exists():
+            print("Decompressing spz file")
             decompress_spz_to_ply(
                 str(spz_input_path),
-                str(temp_dir / "modern_office_building_with_windows_preprocessed.ply"),
+                # str(temp_dir / "modern_office_building_with_windows_preprocessed.ply"),
+                str(temp_dir / "black_yellow_gaming_chair.ply"),
             )
         preprocess_ply(
-            str(temp_dir / "modern_office_building_with_windows_preprocessed.ply"),
-            str(temp_dir / "modern_office_building_with_windows_ready.ply"),
+            str(temp_dir / "black_yellow_gaming_chair.ply"),
+            str(temp_dir / "black_yellow_gaming_chair_ready.ply"),
         )
-        input_ply_path = temp_dir / "modern_office_building_with_windows_ready.ply"
+        input_ply_path = temp_dir / "black_yellow_gaming_chair_ready.ply"
 
         pcd_tensor = o3d.t.io.read_point_cloud(str(input_ply_path))
 
