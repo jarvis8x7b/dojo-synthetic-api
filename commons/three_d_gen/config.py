@@ -60,7 +60,7 @@ ATTACK_METHODS = {
             "bleed_intensity": 4,
             "bleed_probability": 0.7,
             "k_neighbors": 15,
-            "color_shift_range": 0.4,
+            "color_blur_sigma": 25.0,
         },
         "seed_needed": True,
     },
