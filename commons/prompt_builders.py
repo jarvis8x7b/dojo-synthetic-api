@@ -134,19 +134,50 @@ def build_question_with_persona(persona: str, num_requirements: int, topic: Topi
     #         """
 
     elif topic == Topics.EDUCATION:
-        subject = "interactive, Duolingo-style educational quiz"
+        subject = (
+            "interactive, Duolingo-style educational quiz for grade school students"
+        )
         system_topic_context = """
+        <syllabus>
+            Grade 3
+            - Diversity of living and non-living things (General characteristics and classification)
+            - Diversity of materials
+            - Cycles in plants and animals (Life cycles)
+            - Interaction of forces (Magnets)
+
+            Grade 4
+            - Plant system (Plant parts and functions)
+            - Human system (Digestive system)
+            - Cycles in matter and water (Matter)
+            - Energy forms and uses (Light)
+            - Energy forms and uses (Heat)
+
+            Grade 5
+            - Cycles in plants and animals (Reproduction)
+            - Cycles in matter and water (Water)
+            - Plant system (Respiratory and circulatory systems)
+            - Human system (Respiratory and circulatory systems)
+            - Electrical system
+
+            Grade 6
+            - Energy forms and uses (Photosynthesis)
+            - Energy conversion*
+            - Interaction of forces (Frictional force, gravitational force, elastic spring force*)
+            - Interactions within the environment
+        </syllabus>
         - The question must not contain any audio features.
         - The question must specify the exact quiz questions, a set of multiple-choice answers (including distractors), and the correct answer for each.
         - The {subject} must teach a simple concept related to the persona's area of expertise.
         - The persona should be used as the theme for the quiz. For example, a 'Master Chef' persona could inspire a quiz about food groups.
         - The visuals of the {subject} should be clean, simple, and visually engaging for a learning context, using the persona as a loose thematic inspiration.
+        - Use the <syllabus> as inspiration for possible quiz topics. Your users are grade school students. Topics outside of syllabus can also be used if relevant to the persona.
         - Specify clearly the mechanics of the quiz:
-        1. One question is presented at a time.
-        2. User selects an answer from a list of options.
-        3. User clicks a 'Check' or 'Submit' button.
-        4. The interface provides immediate visual feedback for correct/incorrect answers.
-        5. After a correct answer, a 'Next' button appears to proceed."""
+            1. One question is presented at a time.
+            2. User selects an answer from a list of options.
+            3. User clicks a 'Check' or 'Submit' button.
+            4. The interface provides immediate visual feedback for correct/incorrect answers.
+            5. After a correct answer, a 'Next' button appears to proceed.
+        """
     else:
         subject = "fun, simplified, interactive visualization"
         user_topic_context = f"""The {subject} must aesthetically demonstrate something related to the persona.

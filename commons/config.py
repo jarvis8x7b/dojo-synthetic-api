@@ -103,7 +103,7 @@ GENERATOR_MODELS = [
     # "deepseek/deepseek-r1",
     # "deepseek/deepseek-chat-v3-0324",
     # "google/gemini-2.5-flash-preview",
-    "google/gemini-2.5-flash-preview-05-20",
+    "google/gemini-2.5-flash"
 ]
 
 ANSWER_MODELS = [
@@ -114,5 +114,5 @@ ANSWER_MODELS = [
     # "deepseek/deepseek-r1",
     # "deepseek/deepseek-chat-v3-0324",
     # "google/gemini-2.5-flash-preview",
-    "google/gemini-2.5-flash-preview-05-20",
+    "google/gemini-2.5-flash"
 ]
