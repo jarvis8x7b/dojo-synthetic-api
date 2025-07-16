@@ -47,7 +47,10 @@ dependencies = [
   "rich==13.8.0",
   "uuid-utils==0.9.0",
   "beautifulsoup4==4.12.3",
-  "python-Levenshtein"
+  "python-Levenshtein",
+  "open3d>=0.19.0",
+  "pybase64>=1.4.1",
+  "pyspz"
 ]
 
 [project.optional-dependencies]
@@ -153,3 +156,6 @@ ignore-variadic-names = true
 [tool.setuptools]
 packages = {find = {}}
 include-package-data = true
+
+[tool.uv.sources]
+pyspz = {git = "https://github.com/404-Repo/spz.git", rev = "0.1.1"}
