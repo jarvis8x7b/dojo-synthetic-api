@@ -12,7 +12,7 @@ def get_hf_prompt(base_prompt: str, base_code: str, feedback: str) -> str:
             </base_prompt>
 
             <role>
-                You are an expert software engineer. Your job is to improve
+                You are an expert software engineer. Your job is to adjust existing code to implement the user's feedback.
 
                 Improve <base_code> according to the following user feedback: <feedback> {feedback} </feedback>
 

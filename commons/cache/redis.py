@@ -189,7 +189,7 @@ class RedisCache:
         If None, store an error using hf_id as the key.
         """
         try:
-            logger.trace(f"storing hf-task id {hf_id} in redis")
+            logger.info(f"storing hf-task id {hf_id} in redis")
             key = self._build_key(self._human_feedback_key_prefix, hf_id)
 
             # if data is None, store an error for Dojo to pick-up
@@ -201,7 +201,7 @@ class RedisCache:
                     "success": False,
                 }
                 error_data = json.dumps(jsonable_encoder(error)).encode(self._encoding)
-                logger.trace(f"error_as_str: {error_data}")
+                logger.info(f"error_as_str: {error_data}")
                 await self.redis.set(key, error_data)
                 logger.success(f"Stored error for hf-task {hf_id} in redis")
             else:
@@ -210,7 +210,5 @@ class RedisCache:
                 await self.redis.set(key, hf_data)
                 logger.success(f"Stored hf-task {hf_id} in redis")
         except Exception as e:
-            logger.opt(exception=True).error(
-                f"Error adding hf-task {hf_id} to redis, error: {e}"
-            )
+            logger.error(f"Error adding hf-task {hf_id} to redis, error: {e}")
             raise

@@ -1,15 +1,5 @@
-FROM python:3.11-slim-buster AS builder
-
-WORKDIR /app
-
-RUN apt-get update && apt-get install -y --no-install-recommends build-essential gcc curl
-
-COPY pyproject.toml ./
-
-RUN pip install --upgrade pip && \
-    pip install --user .
-
-FROM python:3.11-slim-buster
+# Multi-stage build for Nuitka compilation
+FROM python:3.11-slim AS runtime
 
 WORKDIR /app
 
@@ -23,14 +13,23 @@ RUN apt-get update && apt-get install -y curl docker.io && \
 
 # Install ESLint from package.json
 COPY package*.json ./
+COPY eslint.config.mjs ./
 RUN npm install
 
-COPY --from=builder /root/.local /root/.local
+# Copy the compiled standalone directory from CI/CD (will be available as build artifact)
+COPY main.dist/ ./main.dist/
+RUN chmod +x ./main.dist/main.bin
 
-ENV PATH=/root/.local/bin:$PATH
+# Copy only non-Python files from commons (static resources, configs, etc.)
+# Python source files are not needed since the app is compiled with Nuitka
+# COPY commons/ ./commons/
 
-COPY . .
+# RUN find ./commons -name "*.py" -type f -delete && \
+#     find ./commons -name "__pycache__" -type d -exec rm -rf {} + || true
+
+# Add node_modules/.bin to PATH for npx
+ ENV PATH="/app/node_modules/.bin:${PATH}"
 
 EXPOSE 5003
 
-CMD ["python", "main.py", "--env_name", "prod"]
+CMD ["./main.dist/main.bin", "--env_name", "prod"]

@@ -1,7 +1,12 @@
 from dataclasses import dataclass
 from enum import Enum
 
-from commons.types import QuestionAugmentation
+
+class QuestionAugmentation(Enum):
+    ORIGINAL = 0
+    ADD_TWO = 1
+    ADD_ONE = 2
+    CHANGE_ANIMATION_OBJECT = 3
 
 
 class AnswerAugmentation(Enum):
@@ -9,6 +14,13 @@ class AnswerAugmentation(Enum):
     STYLE = 1
     UX = 2
     ERROR = 3
+
+
+class PAugmentation(Enum):
+    ORIGINAL = 0
+    AUGMENT_1 = 1  # Unresponsive UI
+    AUGMENT_2 = 2  # Inefficient Animation
+    AUGMENT_3 = 3  # Visual Glitch
 
 
 @dataclass
