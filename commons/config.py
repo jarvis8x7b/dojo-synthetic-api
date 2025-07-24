@@ -114,5 +114,7 @@ ANSWER_MODELS = [
     # "deepseek/deepseek-r1",
     # "deepseek/deepseek-chat-v3-0324",
     # "google/gemini-2.5-flash-preview",
-    "google/gemini-2.5-flash"
+    # "google/gemini-2.5-flash",
+    # "moonshotai/kimi-k2",
+    "qwen/qwen3-coder",
 ]
