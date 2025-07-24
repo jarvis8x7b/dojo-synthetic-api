@@ -35,6 +35,6 @@ def reject_duplicate_ans_augment(
     base_content = base_html + base_js
     new_content = new_html + new_js
 
-    composite_similarity = Levenshtein.ratio(base_content, new_content)
-    logger.info(f"Composite similarity: {composite_similarity}")
-    return composite_similarity > 0.99
+    leven_similarity = Levenshtein.ratio(base_content, new_content)
+    logger.info(f"Levenshtein similarity: {leven_similarity}")
+    return leven_similarity > 0.99

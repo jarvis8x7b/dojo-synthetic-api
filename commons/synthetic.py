@@ -110,7 +110,7 @@ async def generate_answer(
             "role": "system",
             "content": build_code_answer_prompt(
                 question,
-                True,
+                False,
                 topic=topic,
                 answer_format=_answer_format,
             ),
