@@ -16,7 +16,7 @@ def build_code_answer_prompt(
         </examples>
 
         <response_format>
-            Your output should should always be valid json based on this schema:
+            Your output must always be valid json based on this schema:
             {answer_format}
         </response_format>
         <role>
