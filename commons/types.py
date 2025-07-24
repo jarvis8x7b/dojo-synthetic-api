@@ -31,6 +31,28 @@ class CodeQuestion(BaseModel):
     )
 
 
+EduTopics = [
+    "Diversity of living and non-living things (General characteristics and classification)",
+    "Diversity of materials",
+    "Cycles in plants and animals (Life cycles)",
+    "Interaction of forces (Magnets)",
+    "Plant system (Plant parts and functions)",
+    "Human system (Digestive system)",
+    "Cycles in matter and water (Matter)",
+    "Energy forms and uses (Light)",
+    "Energy forms and uses (Heat)",
+    "Cycles in plants and animals (Reproduction)",
+    "Cycles in matter and water (Water)",
+    "Plant system (Respiratory and circulatory systems)",
+    "Human system (Respiratory and circulatory systems)",
+    "Electrical system",
+    "Energy forms and uses (Photosynthesis)",
+    "Energy conversion",
+    "Interaction of forces (Frictional force, gravitational force, elastic spring force)",
+    "Interactions within the environment",
+]
+
+
 @dataclass
 class GeneratedAnswer:
     id: str

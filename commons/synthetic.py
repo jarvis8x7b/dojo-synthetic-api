@@ -21,7 +21,6 @@ from tenacity import (
 
 from commons.augmenter import Augmenter
 from commons.config import ANSWER_MODELS, GENERATOR_MODELS
-from commons.dataset.personas import get_random_persona
 from commons.linter import lint_and_fix_code
 from commons.llm import call_llm, get_llm_api_client
 from commons.prompt_builders import (
@@ -251,11 +250,16 @@ async def build_prompt_responses_pair():
     final_answers: list[GeneratedAnswer] = []
 
     # 1. get random persona from hugging face
-    persona = get_random_persona()
+    # persona = get_random_persona()
 
     # 2. randomly select a topic. change weights accordingly to choose what topic of Tasks to generate.
     # @dev - force EDUTECH topic for this branch. change this back to a random selection in prod.
     selected_topic = Topics.EDUCATION
+    from commons.types import EduTopics
+
+    persona = "A primary school teacher planning a lesson on " + random.choice(
+        EduTopics
+    )
     try:
         # 3. generate base question using the topic
         question_prompt = await generate_question(
