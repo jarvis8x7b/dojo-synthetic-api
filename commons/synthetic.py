@@ -121,9 +121,9 @@ async def generate_answer(
         "model": model,
         "messages": messages,
         "max_retries": AsyncRetrying(stop=stop_after_attempt(1), reraise=True),
-        "temperature": random.uniform(0, 0.1),
+        "temperature": random.uniform(0, 0.6),
         "max_tokens": 64000,
-        "top_p": random.uniform(0, 0.6),
+        "top_p": random.uniform(0, 1.0),
         "response_format": {
             "type": "json_object",
             "response_schema": CodeAnswer.model_json_schema(),
