@@ -36,14 +36,14 @@ class LlmApiSettings(BaseSettings):
 
 
 class UvicornSettings(BaseSettings):
-    num_workers: int = Field(default=2)
+    num_workers: int = Field(default=200)
     port: int = Field(default=5003)
     host: str = Field(default="0.0.0.0")
     log_level: str = Field(default="debug")
 
 
 class GenerationSettings(BaseSettings):
-    buffer_size: int = Field(default=4)
+    buffer_size: int = Field(default=2000)
 
 
 class Settings(BaseSettings):
