@@ -1,4 +1,5 @@
 import random
+import uuid
 from pathlib import Path
 
 import open3d as o3d
@@ -21,17 +22,18 @@ from .utils import (
 def generate_three_d_gen_augmentation(
     spz_file: str | None = None, num_augmentations: int = 1
 ) -> ThreeDGenTask:
+    uid = str(uuid.uuid4())
     current_dir = Path(__file__).parent
     temp_dir = current_dir / "temp"
     test_assets_dir = current_dir / "test_assets"
     if spz_file is not None:
         spz_file_decoded = pybase64.b64decode(spz_file)
         ply_file = pyspz.decompress(input=spz_file_decoded, include_normals=False)
-        with open(temp_dir / "decompressed_ply_from_spz.ply", "wb") as f:
+        with open(temp_dir / f"decompressed_ply_from_spz.ply_{uid}", "wb") as f:
             f.write(ply_file)
         preprocess_ply(
-            str(temp_dir / "decompressed_ply_from_spz.ply"),
-            str(temp_dir / "decompressed_ply_from_spz_ready.ply"),
+            str(temp_dir / f"decompressed_ply_from_spz.ply_{uid}"),
+            str(temp_dir / f"decompressed_ply_from_spz_ready_{uid}.ply"),
         )
         pcd_tensor = o3d.t.io.read_point_cloud(
             temp_dir / "decompressed_ply_from_spz_ready.ply"

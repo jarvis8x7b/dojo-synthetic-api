@@ -5,6 +5,7 @@
 1. replace hard-coded filenames
 2. add comments to code
 3. add exclusions to augmentation strategies in a scalable manner
+4. stop looking for hardcoded gaming chair file. specify the filename as a param.
 
 ## setup
 
