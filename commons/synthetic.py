@@ -24,7 +24,6 @@ from commons.config import ANSWER_MODELS, GENERATOR_MODELS
 from commons.linter import lint_and_fix_code
 from commons.llm import call_llm, get_llm_api_client
 from commons.prompt_builders import (
-    additional_notes_for_question_prompt,
     build_code_answer_prompt,
     build_code_generation_question_prompt,
 )
@@ -79,7 +78,7 @@ async def generate_question(
         # @dev WARNING: if question generation persistently fails (eg. model provider is down), syn-API will spam attempts to generate questions.
         if completion.usage.completion_tokens < 100:
             raise Exception("Incomplete generation, question is under 100 tokens")
-        coding_question = additional_notes_for_question_prompt(coding_question)
+        # coding_question = additional_notes_for_question_prompt(coding_question) # @dev - disabled for edutech
 
         kwargs["topic"] = _topic.name
         log_to_langfuse(kwargs, response_model, completion)

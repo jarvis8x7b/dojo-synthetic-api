@@ -63,6 +63,7 @@ def build_code_answer_prompt(
             - Ensure any implementations of time are accurate and not dependent on device frame rate.
             - Never create any alert or input boxes. Ensure your code does not implement alert or input boxes.
             - Refer to the <examples>
+            - Your code must not contain any comments or explanations.
             - Your output should follow the <response_format>
         </instructions>
     </system>
