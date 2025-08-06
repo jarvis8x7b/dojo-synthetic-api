@@ -24,8 +24,11 @@ source .venv/bin/activate
 # install dependencies
 uv pip install -e .
 
-# run
+# generate .ply file
 python -m commons.three_d_gen.entrypoint
+
+# display .ply
+python commons/three_d_gen/gsplat_ply_viewer.py
 ```
 
 ## Architecture
