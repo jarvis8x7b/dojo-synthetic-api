@@ -6,6 +6,7 @@
 2. add comments to code
 3. add exclusions to augmentation strategies in a scalable manner
 4. stop looking for hardcoded gaming chair file. specify the filename as a param.
+5. add instructions on how to run entrypoint and send spz files to it.
 
 ## setup
 
