@@ -123,8 +123,13 @@ FIND_METHODS = {
     },
 }
 
-
-COMPATIBLE_FIND_AND_ATTACK_TECHNIQUES = {
-    # "detect_wringing_points": ["apply_sponge_wringing", "apply_wavy_feel"],
-    # "detect_core_points": ["apply_sponge_wringing", "apply_wavy_feel"],
+# @to-do this is all hard-coded. In the future should replace everything w variables.
+# key: <find attack>
+# value: <a list of attack techniques that we exclude for that find technique.>
+INVALID_ATTACKS = {
+    "detect_smooth_surfaces": ["invert_orientation"],
+    "detect_edges": [],
+    "detect_wringing_points": [],
+    "detect_core_points": [],
+    "find_random_spherical_region": [],
 }

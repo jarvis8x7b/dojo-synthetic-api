@@ -1,7 +1,7 @@
 import random
 from dataclasses import dataclass
 
-from .config import ATTACK_METHODS, COMPATIBLE_FIND_AND_ATTACK_TECHNIQUES, FIND_METHODS
+from .config import ATTACK_METHODS, FIND_METHODS, INVALID_ATTACKS
 
 
 @dataclass
@@ -19,11 +19,10 @@ def get_valid_attacks_for_find(
     find_technique: str, attack_technique_list: list[str]
 ) -> list[str]:
     """Get valid attack techniques for a given find technique"""
-    if find_technique not in COMPATIBLE_FIND_AND_ATTACK_TECHNIQUES:
-        return attack_technique_list
-
-    valid_attacks = COMPATIBLE_FIND_AND_ATTACK_TECHNIQUES[find_technique]
-    return [attack for attack in valid_attacks if attack in attack_technique_list]
+    excluded_attacks = INVALID_ATTACKS[find_technique]
+    return [
+        attack for attack in attack_technique_list if attack not in excluded_attacks
+    ]
 
 
 def generate_augmentation_strategy(
