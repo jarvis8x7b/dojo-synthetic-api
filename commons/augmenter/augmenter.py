@@ -276,7 +276,7 @@ class Augmenter:
         self,
         question: str,
         augmentation_level: QuestionAugmentation,
-        topic: Topics,
+        topic: Topics | None = None,
         retry: bool = False,
     ) -> AugmentQuestionResponse:
         """Augment the question with the given model and augmentation level."""
@@ -332,3 +332,21 @@ class Augmenter:
         except Exception as e:
             logger.error(f"{augmentation_level}: failed to augment question: {e}")
             raise
+
+    async def v2_run_augment_question(self, base_question: str, num_augments: int):
+        """
+        - concurrently generate num_augments augmented questions.
+        - num_augments must be between 1 and 3.
+        """
+        assert 1 <= num_augments <= 3, "num_augments must be between 1 and 3"
+        # select augment types
+        augment_types = [QuestionAugmentation(i) for i in range(num_augments)]
+
+        tasks = []
+        try:
+            for augment_type in augment_types:
+                tasks.append(self._augment_question(base_question, augment_type))
+            return await asyncio.gather(*tasks)
+        except Exception as e:
+            logger.error(f"Error v2_run_augment_question: {e}")
+            raise e

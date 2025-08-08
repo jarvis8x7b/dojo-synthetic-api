@@ -6,7 +6,7 @@ from typing import List
 
 from pydantic import BaseModel
 
-from commons.synthetic import CodeAnswer
+from commons.types import CodeAnswer
 
 
 class MinerFeedback(BaseModel):

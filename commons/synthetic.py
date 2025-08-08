@@ -20,6 +20,7 @@ from tenacity import (
 )
 
 from commons.augmenter import Augmenter
+from commons.cache.redis import RedisCache
 from commons.config import ANSWER_MODELS, GENERATOR_MODELS
 from commons.dataset.personas import get_random_persona
 from commons.linter import lint_and_fix_code
@@ -38,6 +39,8 @@ from commons.types import (
 from commons.utils.logging import log_to_langfuse
 
 load_dotenv()
+
+r = RedisCache()
 
 
 class AugmentStrategy(Enum):
@@ -110,7 +113,7 @@ async def generate_answer(
             "role": "system",
             "content": build_code_answer_prompt(
                 question,
-                False,
+                False,  # @dev turned off for v2
                 topic=topic,
                 answer_format=_answer_format,
             ),
@@ -321,3 +324,107 @@ async def build_prompt_responses_pair():
             "augment_type": "UNIFIED",
         },
     }
+
+
+async def run_dojo_v2_process():
+    """
+    - runs as a background task, executed by Worker.py.
+    - generates questions and stores them in question redis queue.
+    - then generates answers from the questions and stores them in an answer redis queue
+    - dojo can later query answer queue with the uid returned from question queue.
+
+    @returns answer_payload
+    @dev whatever is returned will be enqueued to redis by worker.py
+    """
+    client = get_llm_api_client()
+    question_model = random.choice(GENERATOR_MODELS)
+    answer_model = random.choice(ANSWER_MODELS)
+    persona = get_random_persona()
+    selected_topic = random.choices(list(Topics), weights=[0.4, 0.3, 0.3], k=1)[0]
+    qa_id = str(uuid.uuid4())
+
+    # generate and store question
+    question_prompt = await generate_question(
+        client, question_model, selected_topic, persona
+    )
+    await r.store_question(qa_id, question_prompt)
+
+    # generate and return answer.
+    ans = await generate_answer(client, answer_model, question_prompt, selected_topic)
+    merged_answer = merge_js_and_html(ans.answer)
+    formatted_files = [
+        {"filename": file.filename, "content": file.content}
+        for file in merged_answer.files
+    ]
+
+    responses = [
+        {
+            "model": ans.model,
+            "completion": {"files": formatted_files},
+            "cid": ans.id,  # @dev should this be the answer.id or the qa_id?
+        }
+    ]
+
+    # @to-do create a type for the return payload.
+    return {
+        "prompt": question_prompt,
+        "responses": responses,
+        "qa_id": qa_id,
+    }
+
+
+async def v2_get_augment_questions(base_question: str, num_augments: int):
+    """
+    - driver function that executes generation of num_augments augmented questions
+    @param base_question: the base question to augment
+    @return augment_ids: list of uids for each augmented question that can be used to retrieve the augmented question from redis.
+    """
+    client = get_llm_api_client()
+    augmenter = Augmenter(client, random.choice(GENERATOR_MODELS))
+    try:
+        augmented_questions = await augmenter.v2_run_augment_question(
+            base_question, num_augments
+        )
+
+        augment_ids = []
+        for qn in augmented_questions:
+            augment_id = str(uuid.uuid4())
+            await r.store_augmented_question(qn.question, augment_id)
+            augment_ids.append(augment_id)
+    except Exception as e:
+        logger.error(f"Error v2_augment_question: {e}")
+        raise e
+    return augment_ids
+
+
+async def v2_run_order_answer(question: str):
+    """
+    - function to bespokely generate code answers with any prompt.
+    - intended to be used to generate with augmented prompts.
+    - generates and stores answer in redis
+    @ return answer_id that can be used to retrieve the answer from redis.
+    """
+    client = get_llm_api_client()
+    answer_model = random.choice(ANSWER_MODELS)
+    answer_id = str(uuid.uuid4())
+    ans = await generate_answer(client, answer_model, question, Topics.ANIMATION)
+    merged_answer = merge_js_and_html(ans.answer)
+    formatted_files = [
+        {"filename": file.filename, "content": file.content}
+        for file in merged_answer.files
+    ]
+
+    responses = [
+        {
+            "model": ans.model,
+            "completion": {"files": formatted_files},
+            "cid": answer_id,
+        }
+    ]
+    ans_payload = {
+        "prompt": question,
+        "responses": responses,
+        "qa_id": answer_id,
+    }
+    await r.store_answer(ans_payload)
+    return answer_id

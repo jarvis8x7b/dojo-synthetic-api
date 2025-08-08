@@ -109,7 +109,8 @@ class WorkerManager:
         try:
             logger.debug(f"Worker-{worker_id} doing work")
             value = await self._do_work()
-            await cache.enqueue(value)
+            await cache.store_answer(value)
+            # await cache.enqueue(value)
         except (AuthenticationError, PermissionDeniedError):
             raise
         except Exception as exc:

@@ -3,11 +3,14 @@ import functools
 import json
 
 from fastapi import APIRouter
+from loguru import logger
 from pydantic import BaseModel
 
 from commons.cache import RedisCache
 from commons.synthetic import (
-    build_prompt_responses_pair,
+    run_dojo_v2_process,
+    v2_get_augment_questions,
+    v2_run_order_answer,
 )
 from commons.worker import WorkerManager
 from sorter import gt_sorter
@@ -16,7 +19,7 @@ synthetic_gen_router = APIRouter(prefix="/api")
 cache = RedisCache()
 worker = WorkerManager(
     do_work=functools.partial(
-        build_prompt_responses_pair,
+        run_dojo_v2_process,
     )
 )
 
@@ -27,8 +30,27 @@ class SyntheticGenResponse(BaseModel):
     error: str | None = None
 
 
+class QuestionResponse(BaseModel):
+    success: bool
+    prompt: str
+    qa_id: str
+
+
+class AnswerResponse(BaseModel):
+    success: bool
+    answer: str
+
+
+class AugmentQuestionResponse(BaseModel):
+    success: bool
+    augments: list
+
+
 @synthetic_gen_router.get("/synthetic-gen")
 async def generate_synthetic_data():
+    """
+    v1 endpoint.
+    """
     try:
         num_elems = await cache.get_queue_length()
         if num_elems == 0:
@@ -52,3 +74,74 @@ async def generate_synthetic_data():
         return SyntheticGenResponse(success=True, body=result, error=None)
     except Exception as e:
         return SyntheticGenResponse(success=False, body={}, error=str(e))
+
+
+@synthetic_gen_router.get("/generate-question")
+async def get_question():
+    """
+    v2 endpoint
+    - returns questions that exist in questions redis queue.
+    @returns {1 x question, 1 x uid}
+    """
+    try:
+        question_payload = await cache.get_question()
+        return QuestionResponse(
+            success=True,
+            prompt=question_payload["question"],
+            qa_id=question_payload["qa_id"],
+        )
+    except Exception as e:
+        logger.error(f"Error get_question: {e}")
+        return QuestionResponse(success=False, prompt="", qa_id="")
+
+
+@synthetic_gen_router.post("/generate-answer")
+async def get_answer(qa_id: str):
+    """
+    v2 endpoint.
+    -Returns a code answer stored with the input qa_id.
+    @param qa_id: the redis key used to fetch the answer
+    @return 1 answer stored retrieved from redis answers queue.
+    @ to-do: add error handling when answer doesnt exist because it failed to generate.
+    """
+    try:
+        answer_payload = await cache.get_answer(qa_id)
+        if answer_payload is None:
+            raise Exception("Failed to get answer from cache")
+        return AnswerResponse(success=True, answer=answer_payload)
+    except Exception:
+        return AnswerResponse(success=False, answer="")
+
+
+@synthetic_gen_router.post("/get-question-augment")
+async def get_question_augment(base_question: str, num_augments: int):
+    """
+    v2 endpoint.
+    - Requests for num_augments number of augmented questions.
+    @param num_augments: the number of augments to generate must be between 1 and 3.
+    @param base_question: the base question to augment
+    @return augment_ids: the redis keys used to retrieve the augmented questions.
+    """
+    assert 1 <= num_augments <= 3, "num_augments must be between 1 and 3"
+    try:
+        augment_ids = await v2_get_augment_questions(base_question, num_augments)
+        return AugmentQuestionResponse(success=True, augments=augment_ids)
+    except Exception:
+        return AugmentQuestionResponse(success=False, augments=[])
+
+
+@synthetic_gen_router.post("/order-answer")
+async def order_answer(question: str):
+    """
+    v2 endpoint
+    - bespoke function to generate code answers with any prompt.
+    - intended to be used to generate with augmented prompts.
+    @param question: the question to generate an answer for.
+    @return answer_id: the redis key used to retrieve the answer.
+    """
+    try:
+        answer_id = await v2_run_order_answer(question)
+        return AnswerResponse(success=True, answer=answer_id)
+    except Exception as e:
+        logger.error(f"Error order_answer: {e}")
+        return AnswerResponse(success=False, answer="")

@@ -11,8 +11,12 @@ from commons.types import CodeAnswer, Topics
 def _build_question_augment_prompt(
     base_question: str,
     augmentation: QuestionAugmentation,
-    topic: Topics,
+    topic: Topics | None = None,
 ) -> str:
+    # dirty hack for v2 augment question.
+    if topic is None:
+        topic = Topics.ANIMATION
+
     if augmentation == QuestionAugmentation.ADD_ONE:
         augment = f"Add one requirement to the question. Ensure your new requirement is distinct from the existing. Ensure that your new requirement does not break the functionality of the remaining requirements. Here is the generated coding question: {base_question}"
     elif augmentation == QuestionAugmentation.ADD_TWO:

@@ -33,6 +33,9 @@ class RedisCache:
     _num_workers_active_key: str = (
         "num_workers_active"  # key to figure out how many workers are working
     )
+    _question_key = "questions"
+    _answer_key = "answers"
+    _qn_augment_key = "qn_augments"
     _human_feedback_key_prefix: str = "hf"
     _encoding: str = "utf-8"
     redis: Redis  # pyright: ignore[reportMissingTypeArgument]
@@ -61,7 +64,7 @@ class RedisCache:
             logger.opt(exception=True).error(f"Error closing Redis connection: {exc}")
 
     async def get_queue_length(self) -> int:
-        key = self._build_key(self._queue_key)
+        key = self._build_key(self._question_key)
         num_items: int = await cast(Awaitable[int], self.redis.llen(key))
         logger.trace(f"Queue length: {num_items}, time: {(datetime.now().timestamp())}")
         return num_items
@@ -212,3 +215,88 @@ class RedisCache:
         except Exception as e:
             logger.error(f"Error adding hf-task {hf_id} to redis, error: {e}")
             raise
+
+    async def store_question(self, qa_id: str, question: str):
+        """
+        stores generated questions in redis question queue.
+        """
+        key = self._build_key(self._question_key)
+        q_payload = {
+            "question": question,
+            "qa_id": qa_id,
+        }
+        str_data = json.dumps(jsonable_encoder(q_payload)).encode(self._encoding)
+        try:
+            await self.redis.rpush(key, str_data)
+            logger.trace(f"Stored question {qa_id} in redis")
+        except Exception as e:
+            logger.error(f"Error adding prompt {qa_id} to redis, error: {e}")
+            raise
+
+    async def get_question(self):
+        try:
+            """
+            pops element from question queue.
+            """
+            key = self._build_key(self._question_key)
+            question = await self.redis.lpop(key)
+            return json.loads(question)
+        except Exception as e:
+            logger.error(f"Error get_question from redis, error: {e}")
+            raise
+
+    async def store_answer(self, answer_payload: dict):
+        try:
+            """
+            stores generated answers in redis answers queue.
+            """
+            qa_id = answer_payload["qa_id"]
+            key = self._build_key(self._answer_key, qa_id)
+            answer_data = json.dumps(jsonable_encoder(answer_payload)).encode(
+                self._encoding
+            )
+            await self.redis.set(key, answer_data)
+            logger.trace(f"Stored answer {qa_id} in redis")
+        except Exception as e:
+            logger.error(f"Error storing answer in redis, error: {e}")
+            raise
+
+    async def get_answer(self, qa_id: str):
+        """
+        gets answer from redis answers queue.
+        """
+        try:
+            key = self._build_key(self._answer_key, qa_id)
+            answer = await self.redis.get(key)
+            return answer
+        except Exception as e:
+            logger.error(f"Error getting answer from redis, error: {e}")
+            raise
+
+    async def store_augmented_question(self, augmented_question: str, augment_id: str):
+        """
+        stores augmented questions in qn_augments queue.
+        """
+        key = self._build_key(self._qn_augment_key, augment_id)
+        augmented_question_data = json.dumps(
+            jsonable_encoder(augmented_question)
+        ).encode(self._encoding)
+        try:
+            await self.redis.set(key, augmented_question_data)
+            logger.trace(f"Stored augmented question {augment_id} in redis")
+        except Exception as e:
+            logger.error(f"Error storing augmented question in redis, error: {e}")
+            raise
+
+
+# for testing.
+# async def main():
+#     r = RedisCache()
+#     await r.store_question("1", "prompt3")
+#     await r.store_question("2", "prompt4")
+#     question = await r.get_question()
+#     print(question)
+
+
+# if __name__ == "__main__":
+#     asyncio.run(main())
