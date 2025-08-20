@@ -31,9 +31,9 @@ def test_get_answer(qa_id: str):
         response = requests.post(f"{BASE_URL}/generate-answer", json=data)
         response.raise_for_status()
         data = response.json()
-        if data.get("success") and data.get("answer"):
-            print(f"Received answer: {data['answer']}")
-            return data["answer"]
+        if data.get("success") and data.get("ans_id"):
+            print(f"Received answer: {data['ans_id']}")
+            return data["ans_id"]
         else:
             error_message = data.get("error", "The API did not return a valid answer.")
             print(f"Failed to get answer: {error_message}")
@@ -81,9 +81,9 @@ def test_order_answer(question: str):
         response = requests.post(f"{BASE_URL}/order-answer", json=data)
         response.raise_for_status()
         data = response.json()
-        if data.get("success") and data.get("answer"):
-            print(f"Received answer ID: {data['answer']}")
-            return data["answer"]
+        if data.get("success") and data.get("ans_id"):
+            print(f"Received answer ID: {data['ans_id']}")
+            return data["ans_id"]
         else:
             error_message = data.get(
                 "error", "The API did not return a valid answer ID."

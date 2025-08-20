@@ -38,7 +38,7 @@ class QuestionResponse(BaseModel):
 
 class AnswerResponse(BaseModel):
     success: bool
-    answer: str
+    ans_id: str
 
 
 class AugmentQuestionResponse(BaseModel):
@@ -121,9 +121,9 @@ async def get_answer(request: AnswerRequest):
         answer_payload = await cache.get_answer(request.qa_id)
         if answer_payload is None:
             raise Exception("Failed to get answer from cache")
-        return AnswerResponse(success=True, answer=answer_payload)
+        return AnswerResponse(success=True, ans_id=answer_payload)
     except Exception:
-        return AnswerResponse(success=False, answer="")
+        return AnswerResponse(success=False, ans_id="")
 
 
 @synthetic_gen_router.post("/get-question-augment")
@@ -156,7 +156,7 @@ async def order_answer(request: OrderAnswerRequest):
     """
     try:
         answer_id = await v2_run_order_answer(request.question)
-        return AnswerResponse(success=True, answer=answer_id)
+        return AnswerResponse(success=True, ans_id=answer_id)
     except Exception as e:
         logger.error(f"Error order_answer: {e}")
-        return AnswerResponse(success=False, answer="")
+        return AnswerResponse(success=False, ans_id="")
