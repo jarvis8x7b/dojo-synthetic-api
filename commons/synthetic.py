@@ -326,6 +326,7 @@ async def build_prompt_responses_pair():
     }
 
 
+@observe(as_type="trace")
 async def run_dojo_v2_process():
     """
     - runs as a background task, executed by Worker.py.
@@ -373,6 +374,7 @@ async def run_dojo_v2_process():
     }
 
 
+@observe(as_type="trace")
 async def v2_get_augment_questions(base_question: str, num_augments: int):
     """
     - driver function that executes generation of num_augments augmented questions
@@ -397,6 +399,7 @@ async def v2_get_augment_questions(base_question: str, num_augments: int):
     return augment_ids
 
 
+@observe(as_type="trace")
 async def v2_run_order_answer(question: str):
     """
     - function to bespokely generate code answers with any prompt.
