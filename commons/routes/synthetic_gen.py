@@ -46,6 +46,19 @@ class AugmentQuestionResponse(BaseModel):
     augments: list
 
 
+class OrderAnswerRequest(BaseModel):
+    question: str
+
+
+class AugmentQuestionRequest(BaseModel):
+    question: str
+    num_augments: int
+
+
+class AnswerRequest(BaseModel):
+    qa_id: str
+
+
 @synthetic_gen_router.get("/synthetic-gen")
 async def generate_synthetic_data():
     """
@@ -96,7 +109,7 @@ async def get_question():
 
 
 @synthetic_gen_router.post("/generate-answer")
-async def get_answer(qa_id: str):
+async def get_answer(request: AnswerRequest):
     """
     v2 endpoint.
     -Returns a code answer stored with the input qa_id.
@@ -105,7 +118,7 @@ async def get_answer(qa_id: str):
     @ to-do: add error handling when answer doesnt exist because it failed to generate.
     """
     try:
-        answer_payload = await cache.get_answer(qa_id)
+        answer_payload = await cache.get_answer(request.qa_id)
         if answer_payload is None:
             raise Exception("Failed to get answer from cache")
         return AnswerResponse(success=True, answer=answer_payload)
@@ -114,7 +127,7 @@ async def get_answer(qa_id: str):
 
 
 @synthetic_gen_router.post("/get-question-augment")
-async def get_question_augment(base_question: str, num_augments: int):
+async def get_question_augment(request: AugmentQuestionRequest):
     """
     v2 endpoint.
     - Requests for num_augments number of augmented questions.
@@ -122,16 +135,18 @@ async def get_question_augment(base_question: str, num_augments: int):
     @param base_question: the base question to augment
     @return augment_ids: the redis keys used to retrieve the augmented questions.
     """
-    assert 1 <= num_augments <= 3, "num_augments must be between 1 and 3"
+    assert 1 <= request.num_augments <= 3, "num_augments must be between 1 and 3"
     try:
-        augment_ids = await v2_get_augment_questions(base_question, num_augments)
+        augment_ids = await v2_get_augment_questions(
+            request.question, request.num_augments
+        )
         return AugmentQuestionResponse(success=True, augments=augment_ids)
     except Exception:
         return AugmentQuestionResponse(success=False, augments=[])
 
 
 @synthetic_gen_router.post("/order-answer")
-async def order_answer(question: str):
+async def order_answer(request: OrderAnswerRequest):
     """
     v2 endpoint
     - bespoke function to generate code answers with any prompt.
@@ -140,7 +155,7 @@ async def order_answer(question: str):
     @return answer_id: the redis key used to retrieve the answer.
     """
     try:
-        answer_id = await v2_run_order_answer(question)
+        answer_id = await v2_run_order_answer(request.question)
         return AnswerResponse(success=True, answer=answer_id)
     except Exception as e:
         logger.error(f"Error order_answer: {e}")

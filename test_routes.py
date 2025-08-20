@@ -26,11 +26,9 @@ def test_get_answer(qa_id: str):
         return None
 
     print(f"\nRequesting answer for QA ID: {qa_id}...")
-    # According to FastAPI's documentation, a simple parameter like `qa_id: str`
-    # in a POST request handler is interpreted as a query parameter.
-    params = {"qa_id": qa_id}
+    data = {"qa_id": qa_id}
     try:
-        response = requests.post(f"{BASE_URL}/generate-answer", params=params)
+        response = requests.post(f"{BASE_URL}/generate-answer", json=data)
         response.raise_for_status()
         data = response.json()
         if data.get("success") and data.get("answer"):
@@ -52,9 +50,9 @@ def test_get_question_augment(base_question: str, num_augments: int):
         return None
 
     print(f"\nRequesting augments for question: '{base_question}'...")
-    params = {"base_question": base_question, "num_augments": num_augments}
+    data = {"question": base_question, "num_augments": num_augments}
     try:
-        response = requests.post(f"{BASE_URL}/get-question-augment", params=params)
+        response = requests.post(f"{BASE_URL}/get-question-augment", json=data)
         response.raise_for_status()
         data = response.json()
         if data.get("success") and data.get("augments"):
@@ -78,9 +76,9 @@ def test_order_answer(question: str):
         return None
 
     print(f"\nRequesting answer for question: '{question}'...")
-    params = {"question": question}
+    data = {"question": question}
     try:
-        response = requests.post(f"{BASE_URL}/order-answer", params=params)
+        response = requests.post(f"{BASE_URL}/order-answer", json=data)
         response.raise_for_status()
         data = response.json()
         if data.get("success") and data.get("answer"):
@@ -134,13 +132,16 @@ async def main():
             print(f"  - Could not retrieve augmented question for id {augment_id}")
 
     # test ordering answer
-    ordered_answer_id = test_order_answer(question=base_question)
+    order_qn = """
+    Write a program that implements tic-tac-toe with a 3x3 board using javascript and html.
+    """
+    ordered_answer_id = test_order_answer(question=order_qn)
     print(f"Ordered Answer ID: {ordered_answer_id}")
 
     # # test getting answer with qa_id
     # uncomment this block once youve confirmed the ordered_answer_id finished generating.
-    # answer = test_get_answer(ordered_answer_id)  # type: ignore
-    # print(f"Answer: {answer}")
+    answer = test_get_answer(ordered_answer_id)  # type: ignore
+    print(f"Answer: {answer}")
 
 
 if __name__ == "__main__":
