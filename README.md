@@ -19,6 +19,7 @@
 - review and update this README to remove outdated info.
 - add proper return types to new functions.
 - deprecate un-needed syn-api v1 code.
+- change get_answer() to pop instead of get
 
 ## Summary
 
@@ -69,4 +70,13 @@ Run docker to launch synthetic-api:
 ```bash
 # Run the service
 docker compose up -d
+```
+
+## run without docker
+
+```bash
+ # run in dev mode with trace logging enabled.
+ # when dev mode is enabled, questions will not be popped from redis.
+ python main.py --trace --env_name dev
+
 ```

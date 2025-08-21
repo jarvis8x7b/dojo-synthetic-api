@@ -1,3 +1,4 @@
+import asyncio
 import json
 from collections.abc import Awaitable
 from datetime import datetime
@@ -239,8 +240,14 @@ class RedisCache:
             pops element from question queue.
             """
             key = self._build_key(self._question_key)
-            question = await self.redis.lpop(key)
-            return json.loads(question)
+            # @DEV: dont pop from redis when dev flag is used - remove this in prod pls pls
+            args = parse_cli_args()
+            if args.env_name and args.env_name == "dev":
+                question = await self.redis.lindex(key, 0)
+
+            else:
+                question = await self.redis.lpop(key)
+            return json.loads(question)  # type: ignore
         except Exception as e:
             logger.error(f"Error get_question from redis, error: {e}")
             raise
@@ -290,13 +297,15 @@ class RedisCache:
 
 
 # for testing.
-# async def main():
-#     r = RedisCache()
-#     await r.store_question("1", "prompt3")
-#     await r.store_question("2", "prompt4")
-#     question = await r.get_question()
-#     print(question)
+# to run:
+#   python -m commons.cache.redis --env_name dev
+async def main():
+    r = RedisCache()
+    # await r.store_question("1", "prompt3")
+    # await r.store_question("2", "prompt4")
+    question = await r.get_question()
+    print(question)
 
 
-# if __name__ == "__main__":
-#     asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())
