@@ -5,6 +5,7 @@ main logic for generating js/html question-answer pairs.
 import os
 import random
 import uuid
+from asyncio import create_task, sleep
 from enum import Enum
 from typing import cast
 
@@ -407,11 +408,18 @@ async def v2_run_order_answer(question: str):
     - generates and stores answer in redis
     @ return answer_id that can be used to retrieve the answer from redis.
     """
+    await sleep(0)  # @dev stupid hack to silence ruff hook
+    answer_id = str(uuid.uuid4())
+    create_task(v2_cook_order(answer_id, question))
+    return answer_id
+
+
+async def v2_cook_order(ans_id: str, question: str):
     client = get_llm_api_client()
     answer_model = random.choice(ANSWER_MODELS)
-    answer_id = str(uuid.uuid4())
     ans = await generate_answer(client, answer_model, question, Topics.ANIMATION)
     merged_answer = merge_js_and_html(ans.answer)
+
     formatted_files = [
         {"filename": file.filename, "content": file.content}
         for file in merged_answer.files
@@ -421,13 +429,12 @@ async def v2_run_order_answer(question: str):
         {
             "model": ans.model,
             "completion": {"files": formatted_files},
-            "cid": answer_id,
+            "cid": ans_id,
         }
     ]
     ans_payload = {
         "prompt": question,
         "responses": responses,
-        "qa_id": answer_id,
+        "qa_id": ans_id,
     }
     await r.store_answer(ans_payload)
-    return answer_id

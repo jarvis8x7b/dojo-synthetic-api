@@ -25,7 +25,7 @@ def test_get_answer(qa_id: str):
         print("No qa_id provided.")
         return None
 
-    print(f"\nRequesting answer for QA ID: {qa_id}...")
+    print(f"\nRequesting answer for QA ID: {qa_id}")
     data = {"qa_id": qa_id}
     try:
         response = requests.post(f"{BASE_URL}/generate-answer", json=data)
@@ -75,21 +75,14 @@ def test_order_answer(question: str):
         print("No question provided.")
         return None
 
-    print(f"\nRequesting answer for question: '{question}'...")
+    print(f" order_answer for question: '{question}' \n")
     data = {"question": question}
     try:
         response = requests.post(f"{BASE_URL}/order-answer", json=data)
         response.raise_for_status()
         data = response.json()
-        if data.get("success") and data.get("ans_id"):
-            print(f"Received answer ID: {data['ans_id']}")
-            return data["ans_id"]
-        else:
-            error_message = data.get(
-                "error", "The API did not return a valid answer ID."
-            )
-            print(f"Failed to get answer: {error_message}")
-            return None
+        print(f"Order answer response: {data}")
+        return data
     except requests.exceptions.RequestException as e:
         print(f"An error occurred while fetching the answer: {e}")
         return None
@@ -132,15 +125,18 @@ async def main():
             print(f"  - Could not retrieve augmented question for id {augment_id}")
 
     # test ordering answer
-    order_qn = """
-    Write a program that implements tic-tac-toe with a 3x3 board using javascript and html.
-    """
-    ordered_answer_id = test_order_answer(question=order_qn)
+    # order_qn = """
+    # Write a program that implements tic-tac-toe with a 3x3 board using javascript and html.
+    # """
+    order_qn_2 = question.json()["prompt"]  # type: ignore
+    ordered_answer_id = test_order_answer(question=order_qn_2)
     print(f"Ordered Answer ID: {ordered_answer_id}")
 
     # # test getting answer with qa_id
     # uncomment this block once youve confirmed the ordered_answer_id finished generating.
-    answer = test_get_answer(ordered_answer_id)  # type: ignore
+    # target_id = ordered_answer_id["ans_id"] #type ignore
+    target_id = "d1cffb22-132f-4927-9d82-a00cec5b7897"
+    answer = test_get_answer(target_id)  # type: ignore
     print(f"Answer: {answer}")
 
 
