@@ -15,7 +15,7 @@ from commons.synthetic import (
 from commons.worker import WorkerManager
 from sorter import gt_sorter
 
-synthetic_gen_router = APIRouter(prefix="/api")
+synthetic_gen_router = APIRouter(prefix="/api", tags=["synthetic-gen"])
 cache = RedisCache()
 worker = WorkerManager(
     do_work=functools.partial(
@@ -59,7 +59,11 @@ class AnswerRequest(BaseModel):
     qa_id: str
 
 
-@synthetic_gen_router.get("/synthetic-gen")
+@synthetic_gen_router.get(
+    "/synthetic-gen",
+    response_model=SyntheticGenResponse,
+    summary="legacy v1 endpoint - returns random 1 qa pair from redis",
+)
 async def generate_synthetic_data():
     """
     v1 endpoint.
@@ -89,7 +93,11 @@ async def generate_synthetic_data():
         return SyntheticGenResponse(success=False, body={}, error=str(e))
 
 
-@synthetic_gen_router.get("/generate-question")
+@synthetic_gen_router.get(
+    "/generate-question",
+    response_model=QuestionResponse,
+    summary="v2 - returns 1 x question from redis",
+)
 async def get_question():
     """
     v2 endpoint
@@ -108,7 +116,11 @@ async def get_question():
         return QuestionResponse(success=False, prompt="", qa_id="")
 
 
-@synthetic_gen_router.post("/generate-answer")
+@synthetic_gen_router.post(
+    "/generate-answer",
+    response_model=AnswerResponse,
+    summary="v2 - returns 1 x answer from redis",
+)
 async def get_answer(request: AnswerRequest):
     """
     v2 endpoint.
