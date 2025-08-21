@@ -10,6 +10,7 @@
   - alternatively, ive also made a `"/generate-answer"` endpoint to query for answers
 - new endpoints were added to `synthetic_gen.py`. Documentation for each endpoint exists in-file.
 - `test_routes.py` is a very hacky script that queries the endpoints for testing.
+- <span style="color:red; font-weight:bold">**after running `python main.py` navigate to `http://localhost:5003/docs#/` to view endpoint documentation**</span>
 
 ### v2 to-dos:
 
