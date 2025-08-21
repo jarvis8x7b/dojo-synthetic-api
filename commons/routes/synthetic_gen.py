@@ -123,7 +123,7 @@ async def get_answer(request: AnswerRequest):
             raise Exception("Failed to get answer from cache")
         return AnswerResponse(success=True, ans_id=answer_payload)
     except Exception:
-        return AnswerResponse(success=False, ans_id="")
+        return AnswerResponse(success=False, ans_id=request.qa_id)
 
 
 @synthetic_gen_router.post("/get-question-augment")
