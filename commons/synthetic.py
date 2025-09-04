@@ -21,6 +21,7 @@ from tenacity import (
 )
 
 from commons.augmenter import Augmenter
+from commons.augmenter.types import QuestionAugmentation
 from commons.cache.redis import RedisCache
 from commons.config import ANSWER_MODELS, GENERATOR_MODELS
 from commons.dataset.personas import get_random_persona
@@ -333,10 +334,10 @@ async def run_dojo_v2_process():
     - runs as a background task, executed by Worker.py.
     - generates questions and stores them in question redis queue.
     - then generates answers from the questions and stores them in an answer redis queue
+    - also will generate augmented answers and store them in redis.
     - dojo can later query answer queue with the uid returned from question queue.
 
     @returns answer_payload
-    @dev whatever is returned will be enqueued to redis by worker.py
     """
     client = get_llm_api_client()
     question_model = random.choice(GENERATOR_MODELS)
@@ -349,15 +350,24 @@ async def run_dojo_v2_process():
     question_prompt = await generate_question(
         client, question_model, selected_topic, persona
     )
-    await r.store_question(qa_id, question_prompt)
 
-    # generate and return answer.
+    # generate and return answer and store in redis
     ans = await generate_answer(client, answer_model, question_prompt, selected_topic)
     merged_answer = merge_js_and_html(ans.answer)
     formatted_files = [
         {"filename": file.filename, "content": file.content}
         for file in merged_answer.files
     ]
+
+    # generate 1 random negatively augmented answer and store in redis
+    augmenter = Augmenter(client, random.choice(GENERATOR_MODELS))
+    augment_type = random.choice(list(QuestionAugmentation))
+    augmented_question = await augmenter._augment_question(
+        question_prompt, augment_type
+    )
+    aug_ans_id = await v2_run_order_answer(augmented_question.question)
+
+    await r.store_question(qa_id, question_prompt, aug_ans_id)
 
     responses = [
         {
@@ -368,6 +378,7 @@ async def run_dojo_v2_process():
     ]
 
     # @to-do create a type for the return payload.
+    # @dev whatever is returned will be enqueued to redis by worker.py
     return {
         "prompt": question_prompt,
         "responses": responses,

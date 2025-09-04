@@ -339,12 +339,13 @@ class Augmenter:
         - num_augments must be between 1 and 3.
         """
         assert 1 <= num_augments <= 3, "num_augments must be between 1 and 3"
-        # select augment types
-        augment_types = [QuestionAugmentation(i) for i in range(num_augments)]
+        # select random augment types
+        available_types = [QuestionAugmentation(i) for i in range(3)]
+        selected_types = random.sample(available_types, num_augments)
 
         tasks = []
         try:
-            for augment_type in augment_types:
+            for augment_type in selected_types:
                 tasks.append(self._augment_question(base_question, augment_type))
             return await asyncio.gather(*tasks)
         except Exception as e:

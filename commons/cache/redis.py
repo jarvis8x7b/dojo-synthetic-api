@@ -217,7 +217,7 @@ class RedisCache:
             logger.error(f"Error adding hf-task {hf_id} to redis, error: {e}")
             raise
 
-    async def store_question(self, qa_id: str, question: str):
+    async def store_question(self, qa_id: str, question: str, ans_aug_id: str):
         """
         stores generated questions in redis question queue.
         """
@@ -225,6 +225,7 @@ class RedisCache:
         q_payload = {
             "question": question,
             "qa_id": qa_id,
+            "ans_aug_id": ans_aug_id,
         }
         str_data = json.dumps(jsonable_encoder(q_payload)).encode(self._encoding)
         try:
@@ -255,7 +256,7 @@ class RedisCache:
     async def store_answer(self, answer_payload: dict):
         try:
             """
-            stores generated answers in redis answers queue.
+            - stores generated answers in redis answers queue.
             """
             qa_id = answer_payload["qa_id"]
             key = self._build_key(self._answer_key, qa_id)
