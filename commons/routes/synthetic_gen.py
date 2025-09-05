@@ -7,11 +7,8 @@ from loguru import logger
 from pydantic import BaseModel
 
 from commons.cache import RedisCache
-from commons.synthetic import (
-    run_dojo_v2_process,
-    v2_get_augment_questions,
-    v2_run_order_answer,
-)
+from commons.synthetic import (run_dojo_v2_process, v2_get_augment_questions,
+                               v2_run_order_answer)
 from commons.worker import WorkerManager
 from sorter import gt_sorter
 
@@ -34,6 +31,7 @@ class QuestionResponse(BaseModel):
     success: bool
     prompt: str
     qa_id: str
+    ans_aug_id: str
 
 
 class AnswerResponse(BaseModel):
@@ -110,6 +108,7 @@ async def get_question():
             success=True,
             prompt=question_payload["question"],
             qa_id=question_payload["qa_id"],
+            ans_aug_id=question_payload["ans_aug_id"],
         )
     except Exception as e:
         logger.error(f"Error get_question: {e}")

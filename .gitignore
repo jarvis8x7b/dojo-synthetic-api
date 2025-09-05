@@ -169,3 +169,6 @@ cython_debug/
 
 testing/
 node_modules/
+
+# Crush workspace
+.crush/
