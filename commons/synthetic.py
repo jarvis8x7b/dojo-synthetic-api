@@ -344,46 +344,44 @@ async def run_dojo_v2_process():
     answer_model = random.choice(ANSWER_MODELS)
     persona = get_random_persona()
     selected_topic = random.choices(list(Topics), weights=[0.4, 0.3, 0.3], k=1)[0]
-    qa_id = str(uuid.uuid4())
+    try:
+        # generate base question
+        question_prompt = await generate_question(
+            client, question_model, selected_topic, persona
+        )
 
-    # generate and store question
-    question_prompt = await generate_question(
-        client, question_model, selected_topic, persona
-    )
+        # generate base answer
+        ans = await generate_answer(
+            client, answer_model, question_prompt, selected_topic
+        )
+        ans_payload = _make_answer_payload(ans, question_prompt)
 
-    # generate and return answer and store in redis
-    ans = await generate_answer(client, answer_model, question_prompt, selected_topic)
-    merged_answer = merge_js_and_html(ans.answer)
-    formatted_files = [
-        {"filename": file.filename, "content": file.content}
-        for file in merged_answer.files
-    ]
+        # generate 1 random negatively augmented answer
+        augmenter = Augmenter(client, random.choice(GENERATOR_MODELS))
+        augment_type = random.choice(list(QuestionAugmentation))
+        augmented_question = await augmenter._augment_question(
+            question_prompt, augment_type
+        )
+        aug_ans = await generate_answer(
+            client, answer_model, augmented_question.question, selected_topic
+        )
+        aug_ans_payload = _make_answer_payload(aug_ans, augmented_question.question)
 
-    # generate 1 random negatively augmented answer and store in redis
-    augmenter = Augmenter(client, random.choice(GENERATOR_MODELS))
-    augment_type = random.choice(list(QuestionAugmentation))
-    augmented_question = await augmenter._augment_question(
-        question_prompt, augment_type
-    )
-    aug_ans_id = await v2_run_order_answer(augmented_question.question)
+    except Exception as e:
+        logger.error(f"Error running dojo v2 process: {e}")
+        raise e
 
-    await r.store_question(qa_id, question_prompt, aug_ans_id)
-
-    responses = [
-        {
-            "model": ans.model,
-            "completion": {"files": formatted_files},
-            "cid": ans.id,  # @dev should this be the answer.id or the qa_id?
-        }
-    ]
-
+    # once all components are generated, store them in redis
+    try:
+        qa_id = ans.id
+        await r.store_answer(aug_ans_payload)
+        await r.store_question(qa_id, question_prompt, aug_ans.id)
+    except Exception as e:
+        logger.error(f"Error storing answer and question in redis: {e}")
+        raise e
     # @to-do create a type for the return payload.
-    # @dev whatever is returned will be enqueued to redis by worker.py
-    return {
-        "prompt": question_prompt,
-        "responses": responses,
-        "qa_id": qa_id,
-    }
+    # @dev whatever is returned will be store to redis by worker.py
+    return ans_payload
 
 
 @observe(as_type="trace")
@@ -429,23 +427,26 @@ async def v2_cook_order(ans_id: str, question: str):
     client = get_llm_api_client()
     answer_model = random.choice(ANSWER_MODELS)
     ans = await generate_answer(client, answer_model, question, Topics.ANIMATION)
-    merged_answer = merge_js_and_html(ans.answer)
+    ans_payload = _make_answer_payload(ans, question)
+    ans_payload["qa_id"] = ans_id
+    await r.store_answer(ans_payload)
 
+
+def _make_answer_payload(ans: GeneratedAnswer, question: str) -> dict:
+    merged_answer = merge_js_and_html(ans.answer)
     formatted_files = [
         {"filename": file.filename, "content": file.content}
         for file in merged_answer.files
     ]
-
     responses = [
         {
             "model": ans.model,
             "completion": {"files": formatted_files},
-            "cid": ans_id,
+            "cid": ans.id,
         }
     ]
-    ans_payload = {
+    return {
         "prompt": question,
         "responses": responses,
-        "qa_id": ans_id,
+        "qa_id": ans.id,
     }
-    await r.store_answer(ans_payload)
