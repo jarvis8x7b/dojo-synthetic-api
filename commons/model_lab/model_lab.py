@@ -4,7 +4,9 @@ import random
 
 from dotenv import load_dotenv
 from instructor import AsyncInstructor
-from langfuse.decorators import observe
+
+# from langfuse.decorators import observe
+from langfuse import observe
 from loguru import logger
 
 from commons.dataset.personas import get_random_persona, load_persona_dataset

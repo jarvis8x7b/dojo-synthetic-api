@@ -7,7 +7,9 @@ import random
 import uuid
 
 from instructor import AsyncInstructor
-from langfuse.decorators import observe
+
+# from langfuse.decorators import observe
+from langfuse import observe
 from loguru import logger
 
 from commons.augmenter.prompts import (

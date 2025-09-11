@@ -14,7 +14,7 @@ import random
 import traceback
 from typing import List
 
-from langfuse.decorators import observe
+from langfuse import observe
 from loguru import logger
 from tenacity import (
     AsyncRetrying,

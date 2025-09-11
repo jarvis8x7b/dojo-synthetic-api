@@ -8,7 +8,7 @@ linter.py:
 import subprocess
 
 from instructor import AsyncInstructor
-from langfuse.decorators import observe
+from langfuse import observe
 from loguru import logger
 from pydantic import BaseModel, Field
 
