@@ -318,21 +318,3 @@ async def main():
 
 if __name__ == "__main__":
     asyncio.run(main())
-
-    async def get_question(self):
-        try:
-            """
-            pops element from question queue.
-            """
-            key = self._build_key(self._question_key)
-            # @DEV: dont pop from redis when dev flag is used - remove this in prod pls pls
-            args = parse_cli_args()
-            if args.env_name and args.env_name == "dev":
-                question = await self.redis.lindex(key, 0)
-
-            else:
-                question = await self.redis.lpop(key)
-            return json.loads(question)  # type: ignore
-        except Exception as e:
-            logger.error(f"Error get_question from redis, error: {e}")
-            raise
