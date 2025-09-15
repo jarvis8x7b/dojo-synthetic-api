@@ -246,25 +246,17 @@ class RedisCache:
             question_payload = {}
             if args.env_name and args.env_name == "dev":
                 question = await self.redis.lindex(key, 0)
-                if question:
-                    question_payload = json.loads(question)  # type: ignore
-
             else:
                 question = await self.redis.lpop(key)
                 if question:
                     question_payload = json.loads(question)  # type: ignore
                     qa_id = question_payload.get("qa_id")
                     ans_aug_id = question_payload.get("ans_aug_id")
-                    if qa_id:
-                        # pop the ans
-                        await self.redis.delete(
-                            self._build_key(self._answer_key, qa_id)
-                        )
-                    if ans_aug_id:
-                        await self.redis.delete(
-                            self._build_key(self._answer_key, ans_aug_id)
-                        )
-            return question_payload  # type: ignore
+                    await self.redis.delete(self._build_key(self._answer_key, qa_id))
+                    await self.redis.delete(
+                        self._build_key(self._answer_key, ans_aug_id)
+                    )
+            return json.loads(question)  # type: ignore
         except Exception as e:
             logger.error(f"Error get_question from redis, error: {e}")
             raise
@@ -326,3 +318,21 @@ async def main():
 
 if __name__ == "__main__":
     asyncio.run(main())
+
+    async def get_question(self):
+        try:
+            """
+            pops element from question queue.
+            """
+            key = self._build_key(self._question_key)
+            # @DEV: dont pop from redis when dev flag is used - remove this in prod pls pls
+            args = parse_cli_args()
+            if args.env_name and args.env_name == "dev":
+                question = await self.redis.lindex(key, 0)
+
+            else:
+                question = await self.redis.lpop(key)
+            return json.loads(question)  # type: ignore
+        except Exception as e:
+            logger.error(f"Error get_question from redis, error: {e}")
+            raise
