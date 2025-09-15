@@ -368,9 +368,12 @@ async def run_dojo_v2_process():
 
         # generate 1 random negatively augmented answer
         augmenter = Augmenter(client, random.choice(GENERATOR_MODELS))
-        augment_type = random.choice(list(QuestionAugmentation))
+        augment_types = [
+            a for a in QuestionAugmentation if a != QuestionAugmentation.ORIGINAL
+        ]
+        selected_augment = random.choice(augment_types)
         augmented_question = await augmenter._augment_question(
-            question_prompt, augment_type
+            question_prompt, selected_augment
         )
         aug_ans = await generate_answer_lchain(
             answer_model, augmented_question.question, selected_topic

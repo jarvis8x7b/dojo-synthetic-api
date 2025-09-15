@@ -7,8 +7,11 @@ from loguru import logger
 from pydantic import BaseModel
 
 from commons.cache import RedisCache
-from commons.synthetic import (run_dojo_v2_process, v2_get_augment_questions,
-                               v2_run_order_answer)
+from commons.synthetic import (
+    run_dojo_v2_process,
+    v2_get_augment_questions,
+    v2_run_order_answer,
+)
 from commons.worker import WorkerManager
 from sorter import gt_sorter
 
@@ -112,7 +115,7 @@ async def get_question():
         )
     except Exception as e:
         logger.error(f"Error get_question: {e}")
-        return QuestionResponse(success=False, prompt="", qa_id="")
+        return QuestionResponse(success=False, prompt="", qa_id="", ans_aug_id="")
 
 
 @synthetic_gen_router.post(
@@ -132,7 +135,7 @@ async def get_answer(request: AnswerRequest):
         answer_payload = await cache.get_answer(request.qa_id)
         if answer_payload is None:
             raise Exception("Failed to get answer from cache")
-        return AnswerResponse(success=True, ans_id=answer_payload)
+        return AnswerResponse(success=True, ans_id=request.qa_id)
     except Exception:
         return AnswerResponse(success=False, ans_id=request.qa_id)
 
