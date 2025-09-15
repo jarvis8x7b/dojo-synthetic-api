@@ -40,14 +40,16 @@ dependencies = [
   "types-redis==4.6.0.20240903",
   "instructor==1.4.1",
   "anthropic==0.25.7",
-  "langfuse==2.48.0",
+  "langfuse",
   "lfs",
   "datasets",
   "pydantic-settings==2.5.2",
   "rich==13.8.0",
   "uuid-utils==0.9.0",
   "beautifulsoup4==4.12.3",
-  "python-Levenshtein"
+  "python-Levenshtein",
+  "langchain",
+  "langchain-openai"
 ]
 
 [project.optional-dependencies]

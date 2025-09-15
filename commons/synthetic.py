@@ -2,6 +2,7 @@
 main logic for generating js/html question-answer pairs.
 """
 
+import json
 import os
 import random
 import uuid
@@ -12,9 +13,15 @@ from typing import cast
 from bs4 import BeautifulSoup
 from dotenv import load_dotenv
 from instructor import AsyncInstructor
-from langfuse.decorators import observe
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_openai import ChatOpenAI
+
+# from langfuse.decorators import get_client, observe
+from langfuse import get_client, observe
+from langfuse.langchain import CallbackHandler
 from loguru import logger
 from openai import AuthenticationError, PermissionDeniedError
+from pydantic import SecretStr
 from tenacity import (
     AsyncRetrying,
     stop_after_attempt,
@@ -26,7 +33,7 @@ from commons.cache.redis import RedisCache
 from commons.config import ANSWER_MODELS, GENERATOR_MODELS
 from commons.dataset.personas import get_random_persona
 from commons.linter import lint_and_fix_code
-from commons.llm import call_llm, get_llm_api_client
+from commons.llm import Provider, _get_llm_api_kwargs, call_llm, get_llm_api_client
 from commons.prompt_builders import (
     additional_notes_for_question_prompt,
     build_code_answer_prompt,
@@ -247,7 +254,7 @@ def merge_js_and_html(result: CodeAnswer) -> CodeAnswer:
 
 
 # use trace to avoid double dipping cost logging on nested observations
-@observe(as_type="trace")
+@observe(as_type="generation")
 async def build_prompt_responses_pair():
     client = get_llm_api_client()
     question_model = random.choice(GENERATOR_MODELS)
@@ -328,7 +335,7 @@ async def build_prompt_responses_pair():
     }
 
 
-@observe(as_type="trace")
+@observe(as_type="generation")
 async def run_dojo_v2_process():
     """
     - runs as a background task, executed by Worker.py.
@@ -351,8 +358,11 @@ async def run_dojo_v2_process():
         )
 
         # generate base answer
-        ans = await generate_answer(
-            client, answer_model, question_prompt, selected_topic
+        # ans = await generate_answer(
+        #     client, answer_model, question_prompt, selected_topic
+        # )
+        ans = await generate_answer_lchain(
+            answer_model, question_prompt, selected_topic
         )
         ans_payload = _make_answer_payload(ans, question_prompt)
 
@@ -365,9 +375,12 @@ async def run_dojo_v2_process():
         augmented_question = await augmenter._augment_question(
             question_prompt, selected_augment
         )
-        aug_ans = await generate_answer(
-            client, answer_model, augmented_question.question, selected_topic
+        aug_ans = await generate_answer_lchain(
+            answer_model, augmented_question.question, selected_topic
         )
+        # aug_ans = await generate_answer(
+        #     client, answer_model, augmented_question.question, selected_topic
+        # )
         aug_ans_payload = _make_answer_payload(aug_ans, augmented_question.question)
 
     except Exception as e:
@@ -387,7 +400,7 @@ async def run_dojo_v2_process():
     return ans_payload
 
 
-@observe(as_type="trace")
+@observe(as_type="generation")
 async def v2_get_augment_questions(base_question: str, num_augments: int):
     """
     - driver function that executes generation of num_augments augmented questions
@@ -412,7 +425,7 @@ async def v2_get_augment_questions(base_question: str, num_augments: int):
     return augment_ids
 
 
-@observe(as_type="trace")
+@observe(as_type="generation", capture_input=True, capture_output=True)
 async def v2_run_order_answer(question: str):
     """
     - function to bespokely generate code answers with any prompt.
@@ -453,3 +466,74 @@ def _make_answer_payload(ans: GeneratedAnswer, question: str) -> dict:
         "responses": responses,
         "qa_id": ans.id,
     }
+
+
+@observe(as_type="generation", capture_input=True, capture_output=True)
+async def generate_answer_lchain(
+    model: str,
+    question: str,
+    topic: Topics,
+    augment: int | None = None,
+) -> GeneratedAnswer:
+    """
+    replicates the functionality of generate_answer from synthetic.py using langchain
+    """
+    ans_id = str(uuid.uuid4())
+    langfuse_handler = CallbackHandler()
+    langfuse = get_client()
+    _answer_format = CodeAnswer.model_json_schema()
+
+    answer_format_str = json.dumps(_answer_format).replace("{", "{{").replace("}", "}}")
+
+    prompt_str = build_code_answer_prompt(
+        question,
+        False,  # @dev turned off for v2
+        topic=topic,
+        answer_format=answer_format_str,
+    )
+
+    prompt = ChatPromptTemplate.from_messages([("system", prompt_str)])
+
+    creds = _get_llm_api_kwargs(Provider.OPENROUTER)
+
+    llm_params = {
+        "temperature": random.uniform(0, 0.1),
+        "top_p": random.uniform(0, 0.6),
+        "seed": random.randint(0, cast(int, 1e9)),
+        "max_tokens": 64000,
+    }
+
+    llm = ChatOpenAI(
+        api_key=SecretStr(creds["api_key"]),
+        base_url=creds["base_url"],
+        model=model,
+        temperature=llm_params["temperature"],
+        top_p=llm_params["top_p"],
+        max_retries=0,
+        seed=llm_params["seed"],
+    ).with_structured_output(CodeAnswer, include_raw=True)
+
+    chain = prompt | llm
+
+    response_dict = await chain.ainvoke({}, config={"callbacks": [langfuse_handler]})
+    response_model = response_dict["parsed"]
+    if response_model is None:
+        raise ValueError("Failed to parse LLM response into CodeAnswer")
+
+    # for lint_and_fix_code
+    client = get_llm_api_client()
+    response_model = await lint_and_fix_code(client, model, response_model, ans_id)
+
+    logger.info(f"{ans_id} Answer Generation Completed ")
+    usage = response_dict["raw"].usage_metadata
+    langfuse.update_current_generation(
+        input=question,
+        output=response_model.model_dump(),
+        usage_details={
+            "input": usage["input_tokens"],
+            "output": usage["output_tokens"],
+        },
+    )
+    return GeneratedAnswer(
+        model=model, answer=response_model, id=ans_id, augment=augment
+    )
